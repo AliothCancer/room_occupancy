@@ -1,8 +1,10 @@
 #ifndef RO_MATRIX
 #define RO_MATRIX
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <functional>
 #include <iostream>
 #include <ranges>
 #include <span>
@@ -49,12 +51,25 @@ public:
   auto iter_rows_mut() {
     return std::span<double>{this->values} | std::views::chunk(COLS);
   }
+
+  auto iter_row(long row_index) const {
+    check_bounds(row_index, 0);
+    return iter_rows()[static_cast<std::size_t>(row_index)];
+  }
+
+  auto iter_row_mut(long row_index) {
+    check_bounds(row_index, 0);
+    return iter_rows_mut()[static_cast<std::size_t>(row_index)];
+  }
+
   auto iter_col(long column_index) const {
+    check_bounds(0, column_index);
     return std::span<const double>{this->values} | std::views::drop(column_index) |
            std::views::stride(COLS);
   }
 
   auto iter_col_mut(long column_index) {
+    check_bounds(0, column_index);
     return std::span<double>{this->values} | std::views::drop(column_index) |
            std::views::stride(COLS);
   }
@@ -71,22 +86,33 @@ public:
   }
 
   template <std::size_t COLS2>
-  Matrix<COLS, COLS2> mat_mul(const Matrix<ROWS, COLS2> &rhs) const; // TODO!
+  Matrix<ROWS, COLS2> mat_mul(const Matrix<COLS, COLS2> &rhs) const{
+      std::vector<double> new_values;
+
+      for (auto [row_index, row]: std::views::enumerate(iter_rows())){
+          for (auto [col_index, col]: std::views::enumerate(rhs.iter_cols())){
+              auto sum_el = std::views::zip_transform(std::multiplies<>{}, row, col);
+
+              double el_ij = std::ranges::fold_left(sum_el, 0.0, std::plus<>{});
+
+              new_values.push_back(el_ij);
+          }
+      }
+  }
 
   /// long is required here otherwise negative numbers are implicitly converted
   /// into unsigned integers (if used) and wrapping add is applied hiding
-  /// overflow
-  ///  for negative numbers bypassing the assertion.
-  const double &operator()(long r, long c) const {
-      check_bounds(r, c);
-      return values[c + (r * COLS)];
+  /// overflow of negative numbers bypassing the assertion.
+  const double &operator()(long row_index, long column_index) const {
+      check_bounds(row_index, column_index);
+      return values[column_index + (row_index * COLS)];
   }
 
-  void check_bounds(long r, long c) {
+  void check_bounds(long row_index, long column_index) {
     // lower bounds checking
-    assert(r >= 0 && c >= 0);
+    assert(row_index >= 0 && column_index >= 0);
     // upper bounds checking
-    assert(r < ROWS && c < COLS);
+    assert(row_index < ROWS && column_index < COLS);
   }
 };
 
