@@ -1,0 +1,128 @@
+
+#ifndef RO_CSV_SER
+#define RO_CSV_SER
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+
+#include "local_utils.hpp"
+#include <span>
+#include <cstdint>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <vector>
+
+inline constexpr std::array<std::string_view, 19> CSV_HEADERS{
+    "Date",
+    "Time",
+    "S1_Temp",
+    "S2_Temp",
+    "S3_Temp",
+    "S4_Temp",
+    "S1_Light",
+    "S2_Light",
+    "S3_Light",
+    "S4_Light",
+    "S1_Sound",
+    "S2_Sound",
+    "S3_Sound",
+    "S4_Sound",
+    "S5_CO2",
+    "S5_CO2_Slope",
+    "S6_PIR",
+    "S7_PIR",
+    "Room_Occupancy_Count",
+};
+
+enum class ParsedDiscreteLevel : std::uint8_t {
+  NaN, // this is the default value and must represents parse failure
+  Zero,
+  One,
+  Two,
+  Three,
+};
+
+class UciDataCsvRecord {
+public:
+  static constexpr char SEP = ',';
+
+  // Stores all the errors of a specific csv record
+  std::size_t row_number;
+  std::vector<std::string> fields_errors;
+
+  // IMPORTANT! Do not touch the order, it's 1 to 1 with the expected csv header
+  //
+  // CSV SCHEMA
+  std::string Date;
+  std::string Time;
+  double S1_Temp{};
+  double S2_Temp{};
+  double S3_Temp{};
+  double S4_Temp{};
+  double S1_Light{};
+  double S2_Light{};
+  double S3_Light{};
+  double S4_Light{};
+  double S1_Sound{};
+  double S2_Sound{};
+  double S3_Sound{};
+  double S4_Sound{};
+  double S5_CO2{};
+  double S5_CO2_Slope{};
+  ParsedDiscreteLevel S6_PIR{};
+  ParsedDiscreteLevel S7_PIR{};
+  ParsedDiscreteLevel Room_Occupancy_Count{};
+
+  /**
+   * @brief build a record
+   */
+  UciDataCsvRecord(std::size_t row_,
+            std::string &&line) // accept only move of line
+      : row_number(row_) {
+
+    auto comma_split = std::views::split(line, SEP);
+    auto it = comma_split.begin();
+
+    auto if_err_log = [&](bool predicate, std::string_view msg) {
+      if (predicate) {
+        fields_errors.emplace_back(msg);
+      }
+    };
+
+    auto next = [&]() {
+      assert(it != comma_split.end());
+      auto sub = *it++;
+      return std::string_view(sub);
+    };
+
+    Date = str_utils::trim_sv(next());
+    if_err_log(Date.empty(), "field `Date` is empty");
+
+    Time = str_utils::trim_sv(next());
+    if_err_log(Time.empty(), "field `Time` is empty");
+
+    //  TODO FIRST IMPLEMENTS THE LINE PRODUCER
+//     auto parse_double_or_log = [&](std::string_view raw_field){
+//         auto trimmed = str_utils::trim_sv(raw_field);
+//
+//     };
+  }
+
+  static bool headers_matches(std::vector<std::string> expected_headers, std::string&& raw_headers){
+      return std::ranges::equal(
+          expected_headers,
+          raw_headers | std::views::split(SEP) | std::views::transform([](auto&& raw_field){
+              return str_utils::trim_sv(std::string_view(raw_field)); // if version < cpp23
+          })
+    );
+  }
+
+  [[nodiscard]] bool any_error() const{
+      return !fields_errors.empty();
+  }
+};
+
+#endif

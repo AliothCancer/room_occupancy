@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Project 3 — Automatic room-occupancy detection with a neural network</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="project_3_room_occupancy_files/libs/clipboard/clipboard.min.js"></script>
+<script src="project_3_room_occupancy_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="project_3_room_occupancy_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="project_3_room_occupancy_files/libs/quarto-html/popper.min.js"></script>
+<script src="project_3_room_occupancy_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="project_3_room_occupancy_files/libs/quarto-html/anchor.min.js"></script>
+<link href="project_3_room_occupancy_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="project_3_room_occupancy_files/libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="project_3_room_occupancy_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="project_3_room_occupancy_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="project_3_room_occupancy_files/libs/bootstrap/bootstrap-2b36aa87206fc78aa0a3f561bfe08483.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Project 3 — Automatic room-occupancy detection with a neural network</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="project-3-automatic-room-occupancy-detection-with-a-neural-network" class="level1">
+<h1>Project 3 — Automatic room-occupancy detection with a neural network</h1>
+<section id="purpose" class="level2">
+<h2 class="anchored" data-anchor-id="purpose">Purpose</h2>
+<p>Develop a small neural-network library in C++ and use it to detect automatically whether a room is empty or occupied from non-intrusive environmental sensors. A system of this kind can support demand-controlled ventilation, lighting, and energy management without cameras or wearable devices.</p>
+<p>The program must classify each sensor observation as <code>empty</code> or <code>occupied</code>. The project starts with a tiny artificial problem, introduces the representation of a neural network in C++, and only then moves to the real dataset, Python bindings, and one focused comparison with PyTorch.</p>
+<p>No previous knowledge of neural networks, backpropagation, matrix libraries, third-party C++ libraries, or Python bindings is assumed. The mandatory data preparation, network, mathematical operations, data structures, and training procedure are specified below.</p>
+<hr>
+</section>
+<section id="dataset-and-detection-problem" class="level2">
+<h2 class="anchored" data-anchor-id="dataset-and-detection-problem">1. Dataset and detection problem</h2>
+<section id="data-source-and-application" class="level3">
+<h3 class="anchored" data-anchor-id="data-source-and-application">1.1 Data source and application</h3>
+<p>Use the <a href="https://archive.ics.uci.edu/dataset/864/room+occupancy+estimation">Room Occupancy Estimation dataset</a> from the UCI Machine Learning Repository, DOI <a href="https://doi.org/10.24432/C5P605">10.24432/C5P605</a>.</p>
+<p>The dataset contains 10,129 observations collected approximately every 30 seconds during four days in a controlled room. Temperature, light, sound, carbon-dioxide, and passive-infrared sensors were used. The ground truth is the number of occupants, from zero to three. The dataset is distributed under CC BY 4.0 and is approximately 1 MB uncompressed.</p>
+<p>Download <code>Occupancy_Estimation.csv</code> from the official page. In the README cite Singh and Chaudhari, the DOI, the UCI page, and the CC BY 4.0 license. Use the original CSV without a separately prepared copy.</p>
+</section>
+<section id="exact-input-schema" class="level3">
+<h3 class="anchored" data-anchor-id="exact-input-schema">1.2 Exact input schema</h3>
+<p>The CSV must contain exactly these 19 columns in this order:</p>
+<pre class="text"><code>Date,Time,
+S1_Temp,S2_Temp,S3_Temp,S4_Temp,
+S1_Light,S2_Light,S3_Light,S4_Light,
+S1_Sound,S2_Sound,S3_Sound,S4_Sound,
+S5_CO2,S5_CO2_Slope,S6_PIR,S7_PIR,
+Room_Occupancy_Count</code></pre>
+<p>The 16 model features are:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 32%">
+<col style="width: 51%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Group</th>
+<th>Columns</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Temperature</td>
+<td><code>S1_Temp</code>–<code>S4_Temp</code></td>
+<td>temperature at four sensor nodes, in °C</td>
+</tr>
+<tr class="even">
+<td>Light</td>
+<td><code>S1_Light</code>–<code>S4_Light</code></td>
+<td>light level at four nodes, in lux</td>
+</tr>
+<tr class="odd">
+<td>Sound</td>
+<td><code>S1_Sound</code>–<code>S4_Sound</code></td>
+<td>sound-sensor amplifier output, in volts</td>
+</tr>
+<tr class="even">
+<td>Air quality</td>
+<td><code>S5_CO2</code>, <code>S5_CO2_Slope</code></td>
+<td>CO₂ concentration and its recent slope</td>
+</tr>
+<tr class="odd">
+<td>Motion</td>
+<td><code>S6_PIR</code>, <code>S7_PIR</code></td>
+<td>passive-infrared motion indicators</td>
+</tr>
+</tbody>
+</table>
+<p>Number observations with <span class="math inline">\(i=0,\ldots,N-1\)</span>, where <span class="math inline">\(N\)</span> is the number of loaded CSV rows. Number the 16 features with <span class="math inline">\(j=0,\ldots,15\)</span> in the exact order shown in the CSV schema: four temperatures, four light values, four sound values, two CO₂ values, and two PIR values. The symbol <span class="math inline">\(x_{j,i}\)</span> denotes feature <span class="math inline">\(j\)</span> of observation <span class="math inline">\(i\)</span>. Thus every observation supplies a 16-element feature vector.</p>
+<p><code>Date</code> and <code>Time</code> are metadata and must not be passed to the mandatory model. <code>Room_Occupancy_Count</code> is the original target and must be converted to the following binary label:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Binary label</th>
+<th>Definition</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0</td>
+<td><code>Room_Occupancy_Count == 0</code></td>
+<td>empty room</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td><code>Room_Occupancy_Count</code> in <code>{1, 2, 3}</code></td>
+<td>occupied room</td>
+</tr>
+</tbody>
+</table>
+<p>Preserve the original occupancy count as metadata for validation, but do not train the mandatory network to distinguish one, two, and three occupants.</p>
+</section>
+<section id="deterministic-validation-and-cleaning" class="level3">
+<h3 class="anchored" data-anchor-id="deterministic-validation-and-cleaning">1.3 Deterministic validation and cleaning</h3>
+<p>In Checkpoint 3, students read the original CSV in C++ using the standard library and perform the following checks:</p>
+<ol type="1">
+<li>verify the exact header and field count;</li>
+<li>require non-empty <code>Date</code> and <code>Time</code> values;</li>
+<li>parse all 16 sensor values as finite numbers;</li>
+<li>require both PIR values to be 0 or 1;</li>
+<li>parse the original target as an integer in <span class="math inline">\(\lbrace 0,1,2,3\rbrace\)</span> and create the binary label;</li>
+<li>stop at the first invalid row and report its row number, column, and reason;</li>
+<li>print the total and the two binary-label counts; the total must be 10,129.</li>
+</ol>
+<p>The official dataset declares no missing values. Therefore, silently discarding or imputing an invalid row is not allowed in the mandatory pipeline. Keeping <code>Date</code> and <code>Time</code> as metadata makes it possible to inspect suspicious rows without turning them into model features.</p>
+</section>
+<section id="deterministic-split" class="level3">
+<h3 class="anchored" data-anchor-id="deterministic-split">1.4 Deterministic split</h3>
+<p>In Checkpoint 3, students implement a reproducible split stratified by the binary label so that empty and occupied observations appear in every subset:</p>
+<ol type="1">
+<li>collect the original row indices separately for each class;</li>
+<li>create one <code>std::mt19937 rng(42)</code>, shuffle the class-0 index vector first, and then shuffle the class-1 index vector using the same engine;</li>
+<li>for a class containing <span class="math inline">\(n_c\)</span> rows, assign the first <span class="math inline">\(\lfloor0.70n_c\rfloor\)</span> to training and the next <span class="math inline">\(\lfloor0.15n_c\rfloor\)</span> to validation;</li>
+<li>assign all remaining rows of that class to test;</li>
+<li>concatenate the two class-specific parts for each split.</li>
+</ol>
+<p>Do not move observations between splits after inspecting model results. Record the two binary-label counts in every split.</p>
+<p>The floor notation <span class="math inline">\(\lfloor v\rfloor\)</span> means round <span class="math inline">\(v\)</span> down to the nearest integer. For each class, the test count is therefore <span class="math inline">\(n_c-\lfloor0.70n_c\rfloor-\lfloor0.15n_c\rfloor\)</span>.</p>
+</section>
+<section id="standardization" class="level3">
+<h3 class="anchored" data-anchor-id="standardization">1.5 Standardization</h3>
+<p>Standardization changes a numerical feature’s scale. Let <span class="math inline">\(n_{\mathrm{train}}\)</span> be the number of observations assigned to the training split. For every non-binary feature <span class="math inline">\(j=0,\ldots,13\)</span>, compute only from training observations</p>
+<p><span class="math display">\[
+\mu_j=\frac{1}{n_{\mathrm{train}}}
+\sum_{i\in\mathrm{training}}x_{j,i},
+\]</span></p>
+<p><span class="math display">\[
+s_j=\sqrt{
+\frac{1}{n_{\mathrm{train}}}
+\sum_{i\in\mathrm{training}}(x_{j,i}-\mu_j)^2
+}.
+\]</span></p>
+<p>Use denominator <span class="math inline">\(n_{\mathrm{train}}\)</span>, not <span class="math inline">\(n_{\mathrm{train}}-1\)</span>. Then transform that feature in every split using the same training statistics:</p>
+<p><span class="math display">\[
+x'_{j,i}=\frac{x_{j,i}-\mu_j}{s_j}.
+\]</span></p>
+<p>The transformed value is <span class="math inline">\(x'_{j,i}\)</span>. Leave the two binary PIR features <span class="math inline">\(j=14,15\)</span> unchanged. If <span class="math inline">\(s_j=0\)</span>, transform the entire feature to zero and report it. Computing <span class="math inline">\(\mu_j\)</span> or <span class="math inline">\(s_j\)</span> from validation or test rows is <strong>data leakage</strong>.</p>
+<p>The random stratified split is convenient for this course project, but adjacent observations are temporally related. State in the README that this can make the measured accuracy optimistic and that four controlled days do not represent every building or occupancy pattern.</p>
+<hr>
+</section>
+</section>
+<section id="neural-network-methods" class="level2">
+<h2 class="anchored" data-anchor-id="neural-network-methods">2. Neural-network methods</h2>
+<section id="what-a-neural-network-is" class="level3">
+<h3 class="anchored" data-anchor-id="what-a-neural-network-is">2.1 What a neural network is</h3>
+<p>A <strong>neural network</strong> is a parameterized function built by composing simple layers. It receives a feature vector and produces scores. During training, the program compares the scores with known labels, computes how the error changes with every parameter, and adjusts the parameters to reduce future error.</p>
+<p>A single artificial neuron with <span class="math inline">\(d\)</span> input values <span class="math inline">\(x_0,\ldots,x_{d-1}\)</span> computes</p>
+<p><span class="math display">\[
+z=\sum_{j=0}^{d-1}w_jx_j+b,
+\]</span></p>
+<p>where <span class="math inline">\(d\)</span> is the number of inputs, the <span class="math inline">\(w_j\)</span> values are adjustable <strong>weights</strong>, and <span class="math inline">\(b\)</span> is an adjustable <strong>bias</strong>. In this project, a neuron in the first dense layer has <span class="math inline">\(d=16\)</span> inputs and a neuron in the second dense layer has <span class="math inline">\(d=8\)</span>.</p>
+<p>A dense layer contains several neurons. Collecting their weights in a matrix <span class="math inline">\(W\)</span>, their biases in a vector <span class="math inline">\(\mathbf b\)</span>, and one input vector in <span class="math inline">\(\mathbf x\)</span>, the layer is</p>
+<p><span class="math display">\[
+\mathbf z=W\mathbf x+\mathbf b.
+\]</span></p>
+<p>Composing only linear layers would still produce a linear function. A nonlinear <strong>activation function</strong> between layers lets the network represent nonlinear decision boundaries. This project uses</p>
+<p><span class="math display">\[
+\mathrm{ReLU}(a)=\max(0,a).
+\]</span></p>
+</section>
+<section id="mandatory-architecture-and-representation" class="level3">
+<h3 class="anchored" data-anchor-id="mandatory-architecture-and-representation">2.2 Mandatory architecture and representation</h3>
+<p>Use the network</p>
+<p><span class="math display">\[
+16\longrightarrow8\longrightarrow2.
+\]</span></p>
+<p>It consists of:</p>
+<ol type="1">
+<li>a dense layer from 16 sensor features to 8 hidden values;</li>
+<li>ReLU applied element by element;</li>
+<li>a dense layer from 8 hidden values to 2 output scores.</li>
+</ol>
+<p>The two output scores are called <strong>logits</strong>. They are not probabilities and may have any real value.</p>
+<p>A <strong>batch</strong> is the collection of observations processed in one forward and backward pass. Let <span class="math inline">\(B\ge1\)</span> be its number of observations and number them with <span class="math inline">\(i=0,\ldots,B-1\)</span>. Store observations as columns:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 17%">
+<col style="width: 21%">
+<col style="width: 60%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quantity</th>
+<th>Shape</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(X\)</span></td>
+<td><span class="math inline">\(16\times B\)</span></td>
+<td>standardized input features</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(W_1\)</span></td>
+<td><span class="math inline">\(8\times16\)</span></td>
+<td>first-layer weights</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(b_1\)</span></td>
+<td><span class="math inline">\(8\times1\)</span></td>
+<td>first-layer biases</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(Z_1,H\)</span></td>
+<td><span class="math inline">\(8\times B\)</span></td>
+<td>hidden pre-activations and activations</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(W_2\)</span></td>
+<td><span class="math inline">\(2\times8\)</span></td>
+<td>output-layer weights</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(b_2\)</span></td>
+<td><span class="math inline">\(2\times1\)</span></td>
+<td>output-layer biases</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(Z_2,P,Y\)</span></td>
+<td><span class="math inline">\(2\times B\)</span></td>
+<td>logits, probabilities, and one-hot targets</td>
+</tr>
+</tbody>
+</table>
+<p>For example,</p>
+<p><span class="math display">\[
+(Z_1)_{r,i}=\sum_{j=0}^{15}(W_1)_{r,j}X_{j,i}+(b_1)_r.
+\]</span></p>
+<p>Here <span class="math inline">\(r=0,\ldots,7\)</span> selects one hidden unit. The same bias is added to every observation. A <strong>one-hot target</strong> for class <span class="math inline">\(c\in\lbrace 0,1\rbrace\)</span> is a two-element column whose entry <span class="math inline">\(c\)</span> is 1 and whose other entry is 0.</p>
+<p>The following figure displays the network and the notation used in this project. The upper part shows the matrix operations for a batch of <span class="math inline">\(B\)</span> observations; the lower part shows the equivalent layers for one observation.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="assets/project_3_network.svg" class="img-fluid figure-img"></p>
+<figcaption>Computational graph and node representation of the 16–8–2 neural network</figcaption>
+</figure>
+</div>
+</section>
+<section id="forward-propagation" class="level3">
+<h3 class="anchored" data-anchor-id="forward-propagation">2.3 Forward propagation</h3>
+<p>Forward propagation evaluates the network from input to prediction. Let <span class="math inline">\(\mathbf1\)</span> be a <span class="math inline">\(B\)</span>-element column vector filled with ones. The products <span class="math inline">\(b_1\mathbf1^T\)</span> and <span class="math inline">\(b_2\mathbf1^T\)</span> copy each bias column across all <span class="math inline">\(B\)</span> observations:</p>
+<p><span class="math display">\[
+Z_1=W_1X+b_1\mathbf1^T,
+\qquad
+H=\mathrm{ReLU}(Z_1),
+\]</span></p>
+<p><span class="math display">\[
+Z_2=W_2H+b_2\mathbf1^T.
+\]</span></p>
+<p>For observation <span class="math inline">\(i\)</span>, turn logits into probabilities with stable softmax:</p>
+<p><span class="math display">\[
+m_i=\max_{c\in\lbrace 0,1\rbrace }(Z_2)_{c,i},
+\]</span></p>
+<p><span class="math display">\[
+P_{c,i}=
+\frac{\exp((Z_2)_{c,i}-m_i)}
+{\sum_{k=0}^{1}\exp((Z_2)_{k,i}-m_i)}.
+\]</span></p>
+<p>Subtracting the largest logit prevents overflow without changing the probabilities. Predict the class having the largest logit; if the two logits are exactly equal, predict class 0.</p>
+<p>For correct class <span class="math inline">\(y_i\)</span>, compute cross-entropy directly from logits:</p>
+<p><span class="math display">\[
+\ell_i=-(Z_2)_{y_i,i}+m_i+
+\log\left(\sum_{c=0}^{1}\exp((Z_2)_{c,i}-m_i)\right).
+\]</span></p>
+<p>The batch loss <span class="math inline">\(L\)</span> is the arithmetic mean of the <span class="math inline">\(B\)</span> individual losses:</p>
+<p><span class="math display">\[
+L=\frac{1}{B}\sum_{i=0}^{B-1}\ell_i.
+\]</span></p>
+</section>
+<section id="backpropagation" class="level3">
+<h3 class="anchored" data-anchor-id="backpropagation">2.4 Backpropagation</h3>
+<p><strong>Backpropagation</strong> applies the chain rule from the loss toward the input. A derivative describes how a small increase in one parameter would change the loss.</p>
+<p>The network has four trainable arrays: <span class="math inline">\(W_1\)</span>, <span class="math inline">\(b_1\)</span>, <span class="math inline">\(W_2\)</span>, and <span class="math inline">\(b_2\)</span>. Backpropagation must therefore compute four parameter-gradient arrays with the same respective shapes:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Parameter</th>
+<th>Gradient</th>
+<th>Shape</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(W_1\)</span></td>
+<td><span class="math inline">\(\partial L/\partial W_1\)</span></td>
+<td><span class="math inline">\(8\times16\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(b_1\)</span></td>
+<td><span class="math inline">\(\partial L/\partial b_1\)</span></td>
+<td><span class="math inline">\(8\times1\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(W_2\)</span></td>
+<td><span class="math inline">\(\partial L/\partial W_2\)</span></td>
+<td><span class="math inline">\(2\times8\)</span></td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(b_2\)</span></td>
+<td><span class="math inline">\(\partial L/\partial b_2\)</span></td>
+<td><span class="math inline">\(2\times1\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>For softmax combined with cross-entropy,</p>
+<p><span class="math display">\[
+G_2=\frac{\partial L}{\partial Z_2}=\frac{P-Y}{B}.
+\]</span></p>
+<p>Division by <span class="math inline">\(B\)</span> applies to every element of <span class="math inline">\(P-Y\)</span>. The matrix <span class="math inline">\(G_2\)</span> has shape <span class="math inline">\(2\times B\)</span>: it is the gradient that arrives at the output logits, not one of the four trainable parameter gradients.</p>
+<p>The output-layer gradients are</p>
+<p><span class="math display">\[
+\frac{\partial L}{\partial W_2}=G_2H^T,
+\qquad
+\frac{\partial L}{\partial b_2}=G_2\mathbf1.
+\]</span></p>
+<p>Propagate to the hidden values:</p>
+<p><span class="math display">\[
+G_H=W_2^TG_2.
+\]</span></p>
+<p><span class="math inline">\(G_H\)</span> has shape <span class="math inline">\(8\times B\)</span> and describes how the loss changes with the hidden activations. The ReLU derivative is 1 for a positive input and 0 for a negative input; use 0 at exactly zero. Therefore</p>
+<p><span class="math display">\[
+G_1=G_H\odot I_{Z_1 \gt 0},
+\]</span></p>
+<p>where <span class="math inline">\(\odot\)</span> is element-wise multiplication and <span class="math inline">\(I_{Z_1 \gt 0}\)</span> is an <span class="math inline">\(8\times B\)</span> matrix whose entry is 1 where the corresponding entry of <span class="math inline">\(Z_1\)</span> is positive and 0 otherwise. The result <span class="math inline">\(G_1\)</span> also has shape <span class="math inline">\(8\times B\)</span>. Finally,</p>
+<p><span class="math display">\[
+\frac{\partial L}{\partial W_1}=G_1X^T,
+\qquad
+\frac{\partial L}{\partial b_1}=G_1\mathbf1.
+\]</span></p>
+<p>Multiplication by <span class="math inline">\(\mathbf1\)</span> sums the columns, producing one bias gradient per neuron. Do not divide any parameter gradient by <span class="math inline">\(B\)</span> again because <span class="math inline">\(G_2\)</span> already contains that factor. Compute all four parameter gradients before modifying any parameter.</p>
+</section>
+<section id="initialization-and-training" class="level3">
+<h3 class="anchored" data-anchor-id="initialization-and-training">2.5 Initialization and training</h3>
+<p>For a dense layer, let <span class="math inline">\(n_{\mathrm{in}}\)</span> be its number of input values and <span class="math inline">\(n_{\mathrm{out}}\)</span> its number of output neurons. Initialize each weight independently from</p>
+<p><span class="math display">\[
+\mathcal U(-a,a),
+\qquad
+a=\sqrt{\frac6{n_{\mathrm{in}}+n_{\mathrm{out}}}}.
+\]</span></p>
+<p>Here <span class="math inline">\(\mathcal U(-a,a)\)</span> is the uniform distribution on the interval <span class="math inline">\([-a,a]\)</span>: every value in that interval is equally likely. Create a new <code>std::mt19937</code> engine with seed 42 for network initialization; do not reuse the engine whose state was changed by the data split. Draw <span class="math inline">\(W_1\)</span> in row-major order followed by <span class="math inline">\(W_2\)</span> in row-major order using <code>std::uniform_real_distribution</code>. Initialize all biases to zero.</p>
+<p>Use full-batch gradient descent, so <span class="math inline">\(B=n_{\mathrm{train}}\)</span> and every training observation participates in every update. One <strong>epoch</strong> is one complete forward, backward, and update pass over this training batch:</p>
+<ol type="1">
+<li>run forward propagation on all training observations;</li>
+<li>compute mean cross-entropy;</li>
+<li>run backpropagation;</li>
+<li>for every scalar element <span class="math inline">\(\theta\)</span> of <span class="math inline">\(W_1,b_1,W_2,b_2\)</span>, apply</li>
+</ol>
+<p><span class="math display">\[
+\theta\leftarrow\theta-\eta\frac{\partial L}{\partial\theta};
+\]</span></p>
+<p>use the parameter values from the start of the update until every new value has been computed;</p>
+<ol start="5" type="1">
+<li>compute validation loss and accuracy with the new parameters, without running backpropagation or updating them.</li>
+</ol>
+<p>Use learning rate <span class="math inline">\(\eta=0.05\)</span> and exactly 500 epochs. Both values must be command-line options, but no hyperparameter search or early stopping is required. The validation set is used only to monitor and report this fixed training procedure; do not change the test set or repeatedly tune settings after seeing test results.</p>
+</section>
+<section id="required-c-data-structures" class="level3">
+<h3 class="anchored" data-anchor-id="required-c-data-structures">2.6 Required C++ data structures</h3>
+<p>Implement the network structures below, adapting the C++ vector or matrix examples supplied during the course. Reuse a suitable existing matrix implementation; implement only missing operations and their tests. No third-party numerical or neural-network library is needed for the mandatory network.</p>
+<p>The mandatory numerical experiments use <code>double</code>. A template can also vary a non-numerical type. No conversion of every network class to <code>&lt;Scalar&gt;</code> is required: choose one useful generic component in Checkpoint 2 and exercise it with two real types, as specified there.</p>
+<p>A matrix with <code>rows_</code> rows and <code>cols_</code> columns uses a row-major <code>std::vector&lt;double&gt; data_</code> of length <code>rows_ * cols_</code> for numerical operations. With zero-based row <code>r</code> and column <code>c</code>, element <span class="math inline">\((r,c)\)</span> is stored at <code>data_[r * cols_ + c]</code>. Check the available course matrix first; implement any missing operations in this order:</p>
+<ol type="1">
+<li>construct a matrix filled with zero or a supplied value and reject zero dimensions;</li>
+<li>provide <code>rows()</code>, <code>cols()</code>, and const and non-const <code>operator()(r,c)</code> using <code>r * cols_ + c</code>; reject <code>r &gt;= rows_</code> or <code>c &gt;= cols_</code>;</li>
+<li>implement matrix multiplication <code>matmul(A,B)</code> after checking <code>A.cols() == B.rows()</code>;</li>
+<li>implement <code>transpose(A)</code>;</li>
+<li>implement addition of one bias value to every column, element-wise multiplication, and row sums;</li>
+<li>reject incompatible dimensions before entering a numerical loop.</li>
+</ol>
+<p>These are the only mandatory matrix operations. When a tested course implementation already provides one, reuse and acknowledge it rather than rewriting it. Do not implement determinants, inverses, iterators, expression templates, or a generic linear-algebra framework.</p>
+<p>For clarity, if <span class="math inline">\(A\)</span> has shape <span class="math inline">\(m\times k\)</span> and <span class="math inline">\(B\)</span> has shape <span class="math inline">\(k\times n\)</span>, their product <span class="math inline">\(C=AB\)</span> has shape <span class="math inline">\(m\times n\)</span> and</p>
+<p><span class="math display">\[
+C_{r,c}=\sum_{s=0}^{k-1}A_{r,s}B_{s,c}.
+\]</span></p>
+<p>Here <span class="math inline">\(r=0,\ldots,m-1\)</span> and <span class="math inline">\(c=0,\ldots,n-1\)</span>. The transpose satisfies <span class="math inline">\(`(A^T)_{c,r}=A_{r,c}`\)</span>. Element-wise multiplication requires equal shapes and produces <span class="math inline">\(C_{r,c}=A_{r,c}B_{r,c}\)</span>. Row sums of an <span class="math inline">\(m\times n\)</span> matrix produce an <span class="math inline">\(m\times1\)</span> column with <span class="math inline">\(s_r=\sum_{c=0}^{n-1}A_{r,c}\)</span>. Bias addition requires an <span class="math inline">\(m\times1\)</span> bias and adds its entry <span class="math inline">\(b_r\)</span> to every element in row <span class="math inline">\(r\)</span>.</p>
+<p><code>Dataset</code>:</p>
+<ul>
+<li><code>Matrix</code> of <code>double</code> features with shape <code>number_of_features × number_of_observations</code>;</li>
+<li><code>std::vector&lt;std::size_t&gt; labels</code>, each in <span class="math inline">\(\lbrace 0,1\rbrace\)</span>;</li>
+<li>original row numbers, dates, and times stored as metadata;</li>
+<li>separate objects for training, validation, and test splits.</li>
+</ul>
+<p><code>Standardizer</code>:</p>
+<ul>
+<li>vectors <code>mean</code> and <code>scale</code> for the first 14 features;</li>
+<li><code>fit</code> callable only on training data;</li>
+<li><code>transform</code> that does not modify the fitted statistics.</li>
+</ul>
+<p><code>Dense</code>:</p>
+<ul>
+<li><code>weights</code>, <code>bias</code>, <code>weight_gradient</code>, and <code>bias_gradient</code>;</li>
+<li><code>cached_input</code> retained from the most recent training forward pass because backward propagation needs it;</li>
+<li><code>forward</code>, <code>backward</code>, and <code>update</code> operations.</li>
+</ul>
+<p><code>ReLU</code>:</p>
+<ul>
+<li>no trainable parameters;</li>
+<li>cached pre-activation values or a Boolean positivity mask;</li>
+<li><code>forward</code> and <code>backward</code> operations.</li>
+</ul>
+<p><code>Layer</code> and <code>Sequential</code>:</p>
+<ul>
+<li><code>Layer</code> is an abstract base class with a virtual destructor and virtual <code>forward</code>, <code>backward</code>, and <code>update</code> operations;</li>
+<li><code>Sequential</code> owns layers in <code>std::vector&lt;std::unique_ptr&lt;Layer&gt;&gt;</code>;</li>
+<li>forward propagation visits layers from first to last;</li>
+<li>backward propagation visits layers in reverse order.</li>
+</ul>
+<p>One sufficient interface is <code>forward(const Matrix&amp; input, bool cache_for_backward)</code> returning a matrix, <code>backward(const Matrix&amp; output_gradient)</code> returning the input gradient, and <code>update(double learning_rate)</code>. A training forward pass sets <code>cache_for_backward = true</code>; validation and prediction set it to false and must not overwrite the cache needed by an unfinished backward pass. Equivalent documented signatures are acceptable.</p>
+<p><code>Dense::update(eta)</code> updates its weights and biases. <code>ReLU::update(eta)</code> is a no-op because ReLU has no trainable parameters. This lets <code>Sequential</code> train every layer through the common interface without type checks or downcasts.</p>
+<p>The training loop only needs the current training loss and the final validation metrics; storing the complete epoch history is optional.</p>
+<p>Checkpoint 1 should use plain functions or small concrete structs. Introduce the generic and polymorphic design only in Checkpoint 2, after the mathematics works.</p>
+</section>
+<section id="numerical-gradient-checking" class="level3">
+<h3 class="anchored" data-anchor-id="numerical-gradient-checking">2.7 Numerical gradient checking</h3>
+<p>Gradient checking tests backpropagation without replacing it during training. Select one scalar weight <span class="math inline">\(\theta\)</span>, save its original value, and keep the input batch and every other parameter fixed. Compare the analytical gradient computed by backpropagation with the centered finite-difference approximation</p>
+<p><span class="math display">\[
+g^{\mathrm{FD}}=
+\frac{L(\theta+\varepsilon)-L(\theta-\varepsilon)}{2\varepsilon},
+\qquad \varepsilon=10^{-6}.
+\]</span></p>
+<p>Here <span class="math inline">\(L(\theta+\varepsilon)\)</span> is a complete forward loss after changing only that weight to <span class="math inline">\(\theta+\varepsilon\)</span>; define <span class="math inline">\(L(\theta-\varepsilon)\)</span> similarly. Restore the original weight after the check.</p>
+<p>Check exactly two scalar weights: <span class="math inline">\(`(W_1)_{0,0}`\)</span> and <span class="math inline">\(`(W_2)_{0,0}`\)</span>. For this test only, use the 12 toy observations of Checkpoint 1 with every entry of <span class="math inline">\(W_1\)</span> equal to 0.1, every entry of <span class="math inline">\(b_1\)</span> equal to 0.25, the first row of <span class="math inline">\(W_2\)</span> equal to <span class="math inline">\((0.5,0,0,0)\)</span>, its second row equal to <span class="math inline">\((-0.5,0,0,0)\)</span>, and <span class="math inline">\(b_2=(0,0)^T\)</span>. Both checked analytical gradients are nonzero; use seeded initialization for the training experiment, not for this test. Collect their two analytical values in <span class="math inline">\(g^{\mathrm{analytic}}\)</span> and their two finite-difference values in <span class="math inline">\(g^{\mathrm{FD}}\)</span>. For a two-element vector <span class="math inline">\(v=(v_0,v_1)\)</span>, define <span class="math inline">\(\lVert v\rVert_2=\sqrt{v_0^2+v_1^2}\)</span>. Require</p>
+<p><span class="math display">\[
+\frac{\lVert g^{\mathrm{analytic}}-g^{\mathrm{FD}}\rVert_2}
+{\max(1,\lVert g^{\mathrm{analytic}}\rVert_2,\lVert g^{\mathrm{FD}}\rVert_2)}
+&lt;10^{-4}.
+\]</span></p>
+<p>Use test inputs whose ReLU pre-activations are not exactly zero. Finite differences are slow and belong in tests; backpropagation is used for training.</p>
+</section>
+<section id="evaluation" class="level3">
+<h3 class="anchored" data-anchor-id="evaluation">2.8 Evaluation</h3>
+<p>The baseline always predicts the most frequent training class; if the two training class counts are equal, define the baseline to predict class 1.</p>
+<p>For a validation or test split containing <span class="math inline">\(q\)</span> observations, count:</p>
+<ul>
+<li><strong>TP</strong>: true label 1 and predicted label 1;</li>
+<li><strong>TN</strong>: true label 0 and predicted label 0;</li>
+<li><strong>FP</strong>: true label 0 and predicted label 1;</li>
+<li><strong>FN</strong>: true label 1 and predicted label 0.</li>
+</ul>
+<p>The confusion matrix has true classes as rows and predicted classes as columns:</p>
+<p><span class="math display">\[
+\begin{bmatrix}
+TN &amp; FP\\
+FN &amp; TP
+\end{bmatrix}.
+\]</span></p>
+<p>Define</p>
+<p><span class="math display">\[
+\text{accuracy}=\frac{TP+TN}{q},
+\]</span></p>
+<p><span class="math display">\[
+\text{recall}_0=\frac{TN}{TN+FP},
+\qquad
+\text{recall}_1=\frac{TP}{TP+FN},
+\]</span></p>
+<p><span class="math display">\[
+\text{balanced accuracy}=
+\frac{\text{recall}_0+\text{recall}_1}{2}.
+\]</span></p>
+<p>Both classes are present in every split by construction, so the two recall denominators are nonzero. Report on validation and test data:</p>
+<ul>
+<li>mean cross-entropy;</li>
+<li>accuracy and balanced accuracy as defined above;</li>
+<li>the <span class="math inline">\(2\times2\)</span> confusion matrix;</li>
+<li>rows and split counts per class;</li>
+<li>the initial and final training and validation losses in a compact table.</li>
+</ul>
+<p>For a binary dataset containing both classes, the majority baseline has balanced accuracy 0.5. If the network does not beat it, diagnose and report the result rather than changing the test set. This real-data comparison is a diagnostic, not an automatic pass/fail threshold for an otherwise correct implementation.</p>
+<hr>
+</section>
+</section>
+<section id="checkpoint-1-implement-and-verify-one-small-network" class="level2">
+<h2 class="anchored" data-anchor-id="checkpoint-1-implement-and-verify-one-small-network">3. Checkpoint 1 — Implement and verify one small network</h2>
+<p>Checkpoint 1 must use only C++ and the standard library. Do not include, download, import, or link any third-party dependency. Build it with one documented compiler command such as</p>
+<pre class="text"><code>c++ -O2 -Wall -Wextra -pedantic src/*.cpp -Iinclude -o toy_nn</code></pre>
+<p>Use a <code>2–4–2</code> network and the same dense, ReLU, softmax, loss, backpropagation, initialization, and full-batch update formulas given above, with dimensions changed accordingly.</p>
+<p>Generate two small deterministic clusters. For <span class="math inline">\(i=0,\ldots,5\)</span>, define</p>
+<p><span class="math display">\[
+\mathbf x^{(0,i)}=
+\begin{pmatrix}
+0.10+0.02i\\
+0.90-0.01i
+\end{pmatrix},
+\qquad
+\mathbf x^{(1,i)}=
+\begin{pmatrix}
+0.90-0.01i\\
+0.10+0.02i
+\end{pmatrix}.
+\]</span></p>
+<p>Store the observations in this exact order: <span class="math inline">\(\mathbf x^{(0,0)},\ldots,\mathbf x^{(0,5)}\)</span>, followed by <span class="math inline">\(\mathbf x^{(1,0)},\ldots,\mathbf x^{(1,5)}\)</span>. Use all 12 observations for this implementation check. Class 0 represents <code>empty</code> and class 1 represents <code>occupied</code>. Validation and test splits are introduced only for the real dataset in Checkpoint 3.</p>
+<p>For this toy network, a full-batch input <span class="math inline">\(X\)</span> has shape <span class="math inline">\(2\times12\)</span>; <span class="math inline">\(W_1,b_1,W_2,b_2\)</span> have shapes <span class="math inline">\(4\times2\)</span>, <span class="math inline">\(4\times1\)</span>, <span class="math inline">\(2\times4\)</span>, and <span class="math inline">\(2\times1\)</span>, respectively.</p>
+<p>Use the following separate one-column case as the required hand-computed dense test:</p>
+<p><span class="math display">\[
+W=
+\begin{bmatrix}
+1&amp;2\\
+-1&amp;0.5\\
+0&amp;-2\\
+3&amp;1
+\end{bmatrix},
+\qquad
+b=
+\begin{bmatrix}
+0.5\\
+1\\
+-1\\
+0\end{bmatrix},
+\qquad
+x=
+\begin{bmatrix}
+2\\
+-1
+\end{bmatrix}.
+\]</span></p>
+<p>The implementation must produce</p>
+<p><span class="math display">\[
+Wx+b=
+\begin{bmatrix}
+0.5\\
+-1.5\\
+1\\
+5
+\end{bmatrix}.
+\]</span></p>
+<p>Proceed in this order using <code>double</code> and only the standard library:</p>
+<ol type="1">
+<li>adapt a standard-library C++ matrix example from the course, or implement only missing operations from Section 2.6; test indexing, matrix multiplication, and dimension errors. This is still a Checkpoint 1 standard-library implementation, with no third-party dependency;</li>
+<li>implement the two dense forward operations and check the hand-computed result above;</li>
+<li>add ReLU, stable softmax, and cross-entropy. For logits <span class="math inline">\((1000,1001)^T\)</span>, require probabilities approximately <span class="math inline">\((0.2689414214,0.7310585786)^T\)</span> and require their sum to agree with one within <span class="math inline">\(10^{-12}\)</span>;</li>
+<li>implement complete backward propagation using the formulas in Section 2.4;</li>
+<li>check <span class="math inline">\(`(W_1)_{0,0}`\)</span> and <span class="math inline">\(`(W_2)_{0,0}`\)</span> with the centered finite-difference procedure in Section 2.7;</li>
+<li>train the <code>2–4–2</code> network with full-batch gradient descent and print the predicted class for all 12 observations.</li>
+</ol>
+<p>These steps form at most four focused handwritten test cases. A test case may check several related operations.</p>
+<p>Print initial and final loss and the 12 predicted classes. Training must reduce the loss and classify at least 11 of the 12 toy observations correctly.</p>
+<section id="software-quality-requirements-from-checkpoint-1-onward" class="level3">
+<h3 class="anchored" data-anchor-id="software-quality-requirements-from-checkpoint-1-onward">Software-quality requirements from Checkpoint 1 onward</h3>
+<ul>
+<li>validate command-line arguments, file opening, headers, field counts, numeric conversion, dimensions, labels, hyperparameters, and finiteness before using values;</li>
+<li>report input errors clearly and return a nonzero exit code;</li>
+<li>apply const-correctness: operations that do not change observable state must be <code>const</code>, and large read-only arguments should normally be passed by <code>const&amp;</code>;</li>
+<li>use RAII and standard containers for every resource; do not use owning raw pointers or manual <code>new</code>/<code>delete</code>;</li>
+<li>prefer the Rule of Zero; if copy or move operations are defined, document why and test them;</li>
+<li>use <code>std::unique_ptr</code> for exclusive polymorphic ownership and give <code>Layer</code> a virtual destructor;</li>
+<li>avoid memory leaks, dangling references, out-of-bounds access, invalid iterator use, and use-after-move errors.</li>
+</ul>
+<p>Apply a requirement when its component is introduced: CSV parsing and polymorphic layer ownership begin after Checkpoint 1. AI tools may be used under the common project rules; record their use and verification in <code>AI_USAGE.md</code>.</p>
+<p>Handwritten test executables are sufficient at every checkpoint. A framework such as Catch2 or GoogleTest is optional. Maintain at most four focused test cases; one test case may verify several related properties.</p>
+<hr>
+</section>
+</section>
+<section id="checkpoint-2-generic-and-polymorphic-c-library" class="level2">
+<h2 class="anchored" data-anchor-id="checkpoint-2-generic-and-polymorphic-c-library">4. Checkpoint 2 — Generic and polymorphic C++ library</h2>
+<p>Refactor the working code in this order:</p>
+<ol type="1">
+<li>implement or adapt one generic component that performs useful work with two actual types; test both uses and explain the avoided duplication in the README. For example, a <code>Matrix&lt;T&gt;</code> container can hold <code>double</code> activations and <code>std::uint8_t</code> ReLU masks (numeric matrix multiplication is required only for <code>double</code>). Alternatively, a useful numerical component may be tested with <code>float</code> and <code>double</code> on a small toy case. These are examples, not extra mandatory training runs; the assessed network uses <code>double</code>;</li>
+<li>define the abstract base <code>Layer</code> with a virtual destructor and virtual <code>forward</code> and <code>backward</code> operations;</li>
+<li>implement <code>Dense</code> and <code>ReLU</code> as concrete derived classes;</li>
+<li>implement <code>Sequential</code> with <code>std::vector&lt;std::unique_ptr&lt;Layer&gt;&gt;</code>, visiting layers forward during prediction and in reverse during backpropagation;</li>
+<li>throw exceptions for incompatible dimensions, invalid labels, non-finite values, prediction before fitting, and invalid training settings;</li>
+<li>add simple CMake targets for the library, toy application, and handwritten tests.</li>
+</ol>
+<p>The assessed experiments use <code>double</code>; an additional <code>float</code> training experiment is not required. The template is justified by its two real uses; it need not parameterize the layer hierarchy. Dynamic polymorphism is mandatory because a <code>Sequential</code> object stores and calls both <code>Dense</code> and <code>ReLU</code> through <code>Layer</code> pointers.</p>
+<p>Rerun the Checkpoint 1 toy experiment through the new interface and require the same predictions when using the same parameters. Then construct a <code>16–8–2</code> network and one artificial batch with</p>
+<p><span class="math display">\[
+X_{j,0}=0.1(j+1),\qquad
+X_{j,1}=-0.05(j+1),\qquad j=0,\ldots,15,
+\]</span></p>
+<p>and labels <span class="math inline">\(y_0=0,y_1=1\)</span>. Verify the dimensions of one forward and backward pass: logits and probabilities are <span class="math inline">\(2\times2\)</span>, the four parameter gradients have the shapes listed in Section 2.4, and every value is finite. Do not train on this artificial batch.</p>
+<p>No numerical or neural-network dependency is permitted in Checkpoint 2.</p>
+<hr>
+</section>
+<section id="checkpoint-3-real-data-python-and-one-comparison" class="level2">
+<h2 class="anchored" data-anchor-id="checkpoint-3-real-data-python-and-one-comparison">5. Checkpoint 3 — Real data, Python, and one comparison</h2>
+<p>After third-party libraries and linking have been introduced in the course, proceed in this order:</p>
+<ol type="1">
+<li>download the original UCI CSV; use the instructor-provided loader and split starter specified in Section 1, check its reported row and class counts, and implement the training-only standardization;</li>
+<li>train the fixed <code>16–8–2</code> network for 500 epochs with the C++ executable, using validation data only for monitoring, then evaluate the test split once;</li>
+<li>register the four handwritten tests with CTest; a testing framework remains optional;</li>
+<li>adapt the pybind11 example from the course to expose the standardizer and fixed network;</li>
+<li>perform one exact forward comparison with PyTorch.</li>
+</ol>
+<p>Provide one application equivalent to:</p>
+<pre class="text"><code>occupancy_train --data Occupancy_Estimation.csv \
+                --learning-rate 0.05 --epochs 500 --seed 42</code></pre>
+<p>The executable reports both class counts in each of the three splits, initial and final loss, validation and test accuracy, balanced accuracy, and confusion matrices. It does not need to write an epoch-history file.</p>
+<p>The pybind11 module exposes <code>Standardizer</code> and the fixed network. At the Python boundary, use the conventional row-per-observation layout:</p>
+<ul>
+<li><code>Standardizer.fit(X_train)</code> receives raw features with shape <code>(N, 16)</code>;</li>
+<li><code>Standardizer.transform(X)</code> returns shape <code>(N, 16)</code>, standardizing columns 0–13 and copying columns 14–15 unchanged;</li>
+<li>network <code>fit(X, y)</code> receives already standardized <code>X</code> with shape <code>(N, 16)</code> and integer labels <code>y</code> with shape <code>(N,)</code>;</li>
+<li><code>predict_logits(X)</code> and <code>predict_proba(X)</code> return shape <code>(N, 2)</code>;</li>
+<li><code>predict(X)</code> returns integer labels with shape <code>(N,)</code>;</li>
+<li><code>predict_proba(X)</code> stores the class-0 probability in column 0 and the class-1 probability in column 1;</li>
+<li>read-only parameter copies retain the mathematical shapes <span class="math inline">\(8\times16\)</span>, <span class="math inline">\(8\)</span>, <span class="math inline">\(2\times8\)</span>, and <span class="math inline">\(2\)</span>.</li>
+</ul>
+<p>Validate dimensions, labels, and finite input values at the boundary. The C++ implementation may transpose or copy <code>X</code> internally to obtain its <span class="math inline">\(16\times N\)</span> column-observation layout. The architecture remains fixed; a general Python network builder is not required.</p>
+<p>For the PyTorch comparison:</p>
+<ol type="1">
+<li>fit the bound C++ standardizer on raw training features, transform all splits with it, and train the C++ network by calling <code>fit</code> through the binding;</li>
+<li>construct <code>torch.nn.Linear(16, 8)</code>, <code>torch.nn.ReLU()</code>, and <code>torch.nn.Linear(8, 2)</code> using <code>float64</code>;</li>
+<li>copy <span class="math inline">\(W_1,b_1,W_2,b_2\)</span> directly into the corresponding PyTorch weight and bias arrays; PyTorch dense weights use the same <code>outputs × inputs</code> orientation;</li>
+<li>place the first eight test observations in an <code>(8, 16)</code> NumPy array and evaluate exactly those rows with both implementations;</li>
+<li>compute PyTorch probabilities with <code>torch.softmax(logits, dim=1)</code> and compare the two <code>(8, 2)</code> logit arrays and the two <code>(8, 2)</code> probability arrays. For arrays <span class="math inline">\(A\)</span> and <span class="math inline">\(B\)</span>, use <span class="math inline">\(d_{\max}=\max_{r,c}|A_{r,c}-B_{r,c}|\)</span>; require <span class="math inline">\(d_{\max}&lt;10^{-8}\)</span> separately for logits and probabilities.</li>
+</ol>
+<p>PyTorch training is not mandatory. The comparison must call the C++ implementation through pybind11. Record dependency versions, licenses, the UCI citation, and the dataset limitation in the README; no separate technical report is required.</p>
+<hr>
+</section>
+<section id="optional-bonus-extensions" class="level2">
+<h2 class="anchored" data-anchor-id="optional-bonus-extensions">Optional bonus extensions</h2>
+<p>Attempt at most one extension after all mandatory requirements work correctly:</p>
+<ul>
+<li><strong>Four-class occupancy estimation.</strong> Restore the original target <span class="math inline">\(0,1,2,3\)</span>, change the output layer to four logits, use a <code>16–8–4</code> architecture, and report a <span class="math inline">\(4\times4\)</span> confusion matrix, accuracy, and balanced accuracy. For this extension, balanced accuracy is the arithmetic mean of the four class recalls. Compare the result with binary detection and discuss which occupancy counts are confused. Scikit-learn’s <a href="https://scikit-learn.org/stable/modules/multiclass.html">multiclass classification guide</a> introduces the terminology and evaluation setting.</li>
+<li><strong>Testing and profiling.</strong> Move the four tests to <a href="https://catch2-temp.readthedocs.io/en/latest/">Catch2</a> or <a href="https://google.github.io/googletest/primer.html">GoogleTest</a>, then profile or benchmark matrix multiplication with <a href="https://github.com/google/benchmark/blob/main/docs/user_guide.md">Google Benchmark</a>. Make one justified optimization and rerun the gradient checks.</li>
+<li><strong>Alternative library or newer C++ facility.</strong> Either add an <a href="https://libeigen.gitlab.io/eigen/docs-5.0/GettingStarted.html">Eigen</a> backend while preserving the chosen layer interface, or use <a href="https://en.cppreference.com/w/cpp/container/span"><code>std::span</code></a> for non-owning views of contiguous parameter or matrix buffers. Explain the concrete benefit. For Eigen, load identical parameters into both backends; for <code>std::span</code>, save reference logits before the refactor. In either case, require the compared logits to agree within <span class="math inline">\(10^{-10}\)</span>. A different library or newer-standard facility may be substituted with prior instructor approval; link its official documentation and repeat an equivalent correctness comparison.</li>
+</ul>
+<hr>
+</section>
+<section id="final-submission-checklist" class="level2">
+<h2 class="anchored" data-anchor-id="final-submission-checklist">Final submission checklist</h2>
+<ol type="1">
+<li>Download the original UCI CSV; read and validate it in C++, perform the stratified split and training-only standardization exactly as specified in Section 1, then check and report row and class counts;</li>
+<li>No duplicate or modified copy of the downloaded dataset in the final archive.</li>
+<li>Source code, CMake files, four handwritten tests, binding, and comparison script.</li>
+<li><code>README.md</code> with clean build, test, data-preparation, training, and Python instructions.</li>
+<li>Toy and real-data results.</li>
+<li>Two numerical gradient checks and the exact PyTorch forward comparison.</li>
+<li>Dependency versions, licenses, and attribution.</li>
+<li>Contribution statement and <code>AI_USAGE.md</code> required by the common rules.</li>
+<li>No executables, build directories, or virtual environments.</li>
+<li>Name the archive using all group members’ surnames, as required by <code>project_rules.md</code>.</li>
+</ol>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
