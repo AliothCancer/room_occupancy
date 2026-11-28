@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>project_3_implementation_roadmap</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="project_3_implementation_roadmap_files/libs/clipboard/clipboard.min.js"></script>
+<script src="project_3_implementation_roadmap_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="project_3_implementation_roadmap_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="project_3_implementation_roadmap_files/libs/quarto-html/popper.min.js"></script>
+<script src="project_3_implementation_roadmap_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="project_3_implementation_roadmap_files/libs/quarto-html/anchor.min.js"></script>
+<link href="project_3_implementation_roadmap_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="project_3_implementation_roadmap_files/libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="project_3_implementation_roadmap_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="project_3_implementation_roadmap_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="project_3_implementation_roadmap_files/libs/bootstrap/bootstrap-2b36aa87206fc78aa0a3f561bfe08483.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+
+
+
+<section id="project-3-implementation-roadmap" class="level1">
+<h1>Project 3 — Implementation Roadmap</h1>
+<hr>
+<section id="checkpoint-1-standard-library-baseline-small-network" class="level2">
+<h2 class="anchored" data-anchor-id="checkpoint-1-standard-library-baseline-small-network">Checkpoint 1: Standard-Library Baseline (Small Network)</h2>
+<ul>
+<li><strong>General &amp; Software Quality Constraints</strong>
+<ul>
+<li>Must use only C++ and the standard library (no third-party dependencies).</li>
+<li>Must compile with one documented command (e.g., <code>c++ -O2 -Wall -Wextra -pedantic src/*.cpp -Iinclude -o toy_nn</code>).</li>
+<li>Use plain functions or small concrete structs (no templates or class hierarchies yet).</li>
+<li>Enforce RAII, Rule of Zero, <code>const</code>-correctness, input/dimension/finiteness validation, and nonzero exit codes on error.</li>
+</ul></li>
+<li><strong>Matrix (Concrete <code>double</code> Implementation)</strong>
+<ul>
+<li>Must use a flat row-major <code>std::vector&lt;double&gt; data_</code> (<code>r * cols_ + c</code>).</li>
+<li>Must reject zero dimensions on construction and incompatible dimensions before entering numerical loops.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox" checked=""><code>Matrix(rows, cols, init_val)</code>: construct matrix filled with <code>0.0</code> or a supplied value.</label></li>
+<li><label><input type="checkbox" checked=""><code>rows()</code> / <code>cols()</code>: return row and column counts.</label></li>
+<li><label><input type="checkbox" checked=""><code>operator()(r, c)</code> (<code>const</code> &amp; non-<code>const</code>): bounds-checked access via <code>r * cols_ + c</code>.</label></li>
+<li><label><input type="checkbox" checked=""><code>matmul(A, B)</code>: matrix multiplication verifying <code>A.cols() == B.rows()</code>.</label></li>
+<li><label><input type="checkbox"><code>transpose(A)</code>: return transposed matrix <span class="math inline">\((A^T)_{c,r} = A_{r,c}\)</span>.</label></li>
+<li><label><input type="checkbox"><code>add_bias(A, b)</code>: add <span class="math inline">\(m \times 1\)</span> bias entry <span class="math inline">\(b_r\)</span> to every column in row <span class="math inline">\(r\)</span>.</label></li>
+<li><label><input type="checkbox"><code>hadamard(A, B)</code>: element-wise multiplication <span class="math inline">\(C_{r,c} = A_{r,c} B_{r,c}\)</span> for equal shapes.</label></li>
+<li><label><input type="checkbox"><code>row_sums(A)</code>: return <span class="math inline">\(m \times 1\)</span> column matrix with <span class="math inline">\(s_r = \sum_{c=0}^{n-1} A_{r,c}\)</span>.</label></li>
+</ul></li>
+</ul></li>
+<li><strong>Toy Dataset &amp; Neural Network Math (<span class="math inline">\(2 \to 4 \to 2\)</span>)</strong>
+<ul>
+<li>Feature matrix <span class="math inline">\(X\)</span> must have shape <span class="math inline">\(2 \times 12\)</span> (features <span class="math inline">\(\times\)</span> observations).</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>generate_toy_dataset()</code>: generate the 12 2D points in exact order (6 class-0, then 6 class-1).</label></li>
+<li><label><input type="checkbox"><code>relu(Z)</code>: element-wise <span class="math inline">\(\mathrm{ReLU}(a) = \max(0, a)\)</span>.</label></li>
+<li><label><input type="checkbox"><code>softmax(Z)</code>: numerically stable softmax per observation column.</label></li>
+<li><label><input type="checkbox"><code>cross_entropy_loss(P, y)</code>: compute average cross-entropy loss.</label></li>
+<li><label><input type="checkbox"><code>forward_pass(...)</code>: compute <span class="math inline">\(Z_1, H, Z_2, P\)</span> for the <span class="math inline">\(2 \to 4 \to 2\)</span> network.</label></li>
+<li><label><input type="checkbox"><code>backward_pass(...)</code>: compute analytical gradients <span class="math inline">\(dW_1, db_1, dW_2, db_2\)</span>.</label></li>
+<li><label><input type="checkbox"><code>finite_difference_grad(...)</code>: centered finite-difference check for <span class="math inline">\((W_1)_{0,0}\)</span> and <span class="math inline">\((W_2)_{0,0}\)</span>.</label></li>
+<li><label><input type="checkbox"><code>train_toy(...)</code>: full-batch gradient descent loop; print initial/final loss and all 12 predicted classes (<span class="math inline">\(\ge 11/12\)</span> correct).</label></li>
+</ul></li>
+</ul></li>
+<li><strong>Checkpoint 1 Handwritten Tests</strong>
+<ul>
+<li>Maximum of 4 focused test cases returning nonzero exit code on failure.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>test_matrix()</code>: verify indexing, <code>matmul</code>, and dimension error handling.</label></li>
+<li><label><input type="checkbox"><code>test_dense_forward()</code>: verify hand-computed <span class="math inline">\(Wx + b = (0.5, -1.5, 1, 5)^T\)</span>.</label></li>
+<li><label><input type="checkbox"><code>test_softmax_stability()</code>: verify logits <span class="math inline">\((1000, 1001)^T \to (0.2689414214, 0.7310585786)^T\)</span> summing to <span class="math inline">\(1\)</span> within <span class="math inline">\(10^{-12}\)</span>.</label></li>
+<li><label><input type="checkbox"><code>test_gradient_check()</code>: verify analytical vs.&nbsp;numerical gradients on fixed test weights.</label></li>
+</ul></li>
+</ul></li>
+</ul>
+<hr>
+</section>
+<section id="checkpoint-2-generic-polymorphic-c-library" class="level2">
+<h2 class="anchored" data-anchor-id="checkpoint-2-generic-polymorphic-c-library">Checkpoint 2: Generic &amp; Polymorphic C++ Library</h2>
+<ul>
+<li><strong>General &amp; Build Constraints</strong>
+<ul>
+<li>Refactor baseline into a reusable library; still no third-party numerical or NN libraries.</li>
+<li>Throw exceptions for incompatible dimensions, invalid labels, non-finite values, prediction before fitting, and invalid training settings.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>CMakeLists.txt</code>: configure targets for the core library, toy executable, and handwritten tests.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>Matrix&lt;T&gt;</code> (Template Component)</strong>
+<ul>
+<li>Must remain row-major and be instantiated/tested with at least two types (e.g., <code>double</code> for activations and <code>std::uint8_t</code> for ReLU masks).</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>Matrix&lt;T&gt;</code>: generalize storage, indexing, <code>rows()</code>, and <code>cols()</code> across element types <code>T</code>.</label></li>
+<li><label><input type="checkbox"><code>README.md</code>: document both instantiations and explain how the template prevents code duplication.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>Layer</code> (Abstract Base Class)</strong>
+<ul>
+<li>Must provide a virtual destructor and pure virtual operations for polymorphic execution.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>virtual ~Layer() = default</code>: ensure safe polymorphic destruction.</label></li>
+<li><label><input type="checkbox"><code>virtual Matrix&lt;double&gt; forward(const Matrix&lt;double&gt;&amp; input, bool cache_for_backward) = 0</code>: forward pass (cache only when <code>cache_for_backward == true</code>).</label></li>
+<li><label><input type="checkbox"><code>virtual Matrix&lt;double&gt; backward(const Matrix&lt;double&gt;&amp; output_gradient) = 0</code>: backward pass returning input gradient.</label></li>
+<li><label><input type="checkbox"><code>virtual void update(double learning_rate) = 0</code>: parameter update step.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>Dense</code> (Derived from <code>Layer</code>)</strong>
+<ul>
+<li>Stores <code>weights</code>, <code>bias</code>, <code>weight_gradient</code>, <code>bias_gradient</code>, and <code>cached_input</code>.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>Dense(in_features, out_features, rng)</code>: initialize parameters and validate dimensions.</label></li>
+<li><label><input type="checkbox"><code>forward(input, cache_for_backward)</code>: compute <span class="math inline">\(WX + b\)</span>; store <code>input</code> only if caching is enabled.</label></li>
+<li><label><input type="checkbox"><code>backward(output_gradient)</code>: compute parameter gradients and return <span class="math inline">\(W^T G\)</span>.</label></li>
+<li><label><input type="checkbox"><code>update(learning_rate)</code>: apply gradient descent step to <code>weights</code> and <code>bias</code>.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>ReLU</code> (Derived from <code>Layer</code>)</strong>
+<ul>
+<li>Has no trainable parameters; stores positivity mask (<code>Matrix&lt;std::uint8_t&gt;</code>) or cached pre-activations.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>forward(input, cache_for_backward)</code>: apply element-wise <span class="math inline">\(\max(0, x)\)</span>; record mask if caching is enabled.</label></li>
+<li><label><input type="checkbox"><code>backward(output_gradient)</code>: zero out gradients where cached pre-activation <span class="math inline">\(\le 0\)</span>.</label></li>
+<li><label><input type="checkbox"><code>update(learning_rate)</code>: no-op.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>Sequential</code></strong>
+<ul>
+<li>Owns layers via <code>std::vector&lt;std::unique_ptr&lt;Layer&gt;&gt;</code>.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>add(std::unique_ptr&lt;Layer&gt; layer)</code>: append a layer to the sequence.</label></li>
+<li><label><input type="checkbox"><code>forward(input, cache_for_backward)</code>: iterate layers from first to last.</label></li>
+<li><label><input type="checkbox"><code>backward(output_gradient)</code>: iterate layers in reverse order.</label></li>
+<li><label><input type="checkbox"><code>update(learning_rate)</code>: call <code>update</code> on every layer.</label></li>
+</ul></li>
+</ul></li>
+<li><strong>Checkpoint 2 Verification</strong>
+<ul>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>verify_toy_equivalence()</code>: rerun Checkpoint 1 toy problem via <code>Sequential</code> and confirm identical predictions.</label></li>
+<li><label><input type="checkbox"><code>verify_16_8_2_pass()</code>: run one forward + backward pass (no training) on the 2-column artificial batch; assert output shapes (<span class="math inline">\(2 \times 2\)</span>), all 4 gradient shapes, and finiteness.</label></li>
+</ul></li>
+</ul></li>
+</ul>
+<hr>
+</section>
+<section id="checkpoint-3-real-data-python-bindings-pytorch-comparison" class="level2">
+<h2 class="anchored" data-anchor-id="checkpoint-3-real-data-python-bindings-pytorch-comparison">Checkpoint 3: Real Data, Python Bindings &amp; PyTorch Comparison</h2>
+<ul>
+<li><strong><code>Dataset</code> &amp; CSV Loader</strong>
+<ul>
+<li>Feature matrix <span class="math inline">\(X\)</span> has shape <span class="math inline">\(16 \times N\)</span>; labels stored as <code>std::vector&lt;std::size_t&gt;</code> in <code>{0, 1}</code>; metadata stores original row numbers, dates, times, and original occupancy counts.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>load_occupancy_csv(filepath)</code>: parse with C++ stdlib only; validate 19-col header, non-empty Date/Time, 16 finite features, <code>{0,1}</code> PIRs (<code>S6_PIR</code>, <code>S7_PIR</code>), and target in <code>{0,1,2,3}</code> mapped to <code>{0,1}</code>; stop at first bad row and assert 10,129 valid rows.</label></li>
+<li><label><input type="checkbox"><code>stratified_split(dataset, seed=42)</code>: use a single <code>std::mt19937 rng(42)</code>, shuffle class-0 indices then class-1 indices, and split <span class="math inline">\(\lfloor 0.70 n_c \rfloor\)</span> train / <span class="math inline">\(\lfloor 0.15 n_c \rfloor\)</span> val / remainder test.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>Standardizer</code></strong>
+<ul>
+<li>Must fit only on training data and transform columns 0–13 while leaving PIR columns 14–15 unchanged.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>fit(X_train)</code>: compute <code>mean</code> and <code>scale</code> vectors for the first 14 features.</label></li>
+<li><label><input type="checkbox"><code>transform(X)</code>: return standardized copy without modifying fitted statistics.</label></li>
+</ul></li>
+</ul></li>
+<li><strong>Training Executable (<code>occupancy_train</code>) &amp; CTest</strong>
+<ul>
+<li>Must support CLI flags equivalent to <code>--data Occupancy_Estimation.csv --learning-rate 0.05 --epochs 500 --seed 42</code>.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>occupancy_train</code>: train fixed <span class="math inline">\(16 \to 8 \to 2\)</span> network for 500 epochs, monitor validation, evaluate test once, and print split counts, initial/final loss, accuracy, balanced accuracy, and confusion matrices.</label></li>
+<li><label><input type="checkbox"><code>CTest integration</code>: register the 4 handwritten tests in <code>CMakeLists.txt</code> via <code>enable_testing()</code> and <code>add_test()</code>.</label></li>
+</ul></li>
+</ul></li>
+<li><strong><code>pybind11</code> Module</strong>
+<ul>
+<li>Python boundary must use conventional row-per-observation <code>(N, ...)</code> NumPy arrays and validate shapes, labels, fitted state, and finiteness.</li>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>Standardizer.fit(X_train)</code> &amp; <code>Standardizer.transform(X)</code>: accept/return <code>(N, 16)</code> arrays.</label></li>
+<li><label><input type="checkbox"><code>Network.fit(X, y)</code>: accept standardized <code>(N, 16)</code> features and <code>(N,)</code> integer labels.</label></li>
+<li><label><input type="checkbox"><code>Network.predict_logits(X)</code> &amp; <code>Network.predict_proba(X)</code>: return <code>(N, 2)</code> arrays (class-0 in col 0, class-1 in col 1).</label></li>
+<li><label><input type="checkbox"><code>Network.predict(X)</code>: return <code>(N,)</code> integer class labels.</label></li>
+<li><label><input type="checkbox">Parameter accessors: expose read-only copies of <span class="math inline">\(W_1, b_1, W_2, b_2\)</span> with shapes <code>(8, 16)</code>, <code>(8,)</code>, <code>(2, 8)</code>, <code>(2,)</code>.</label></li>
+</ul></li>
+</ul></li>
+<li><strong>PyTorch Comparison &amp; Documentation</strong>
+<ul>
+<li>impl:
+<ul class="task-list">
+<li><label><input type="checkbox"><code>compare_pytorch.py</code>: train C++ network via <code>pybind11</code>, copy <span class="math inline">\(W_1, b_1, W_2, b_2\)</span> into <code>float64</code> <code>torch.nn.Linear(16, 8)</code> + <code>ReLU</code> + <code>Linear(8, 2)</code>, evaluate first 8 test rows, and verify <span class="math inline">\(d_{\max} &lt; 10^{-8}\)</span> for both logits and probabilities.</label></li>
+<li><label><input type="checkbox"><code>README.md</code> &amp; <code>AI_USAGE.md</code>: document build/test/run/Python commands, dependency versions, licenses, UCI citation, dataset limitation, and AI tool usage.</label></li>
+</ul></li>
+</ul></li>
+</ul>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

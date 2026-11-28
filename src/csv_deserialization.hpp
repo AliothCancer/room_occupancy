@@ -8,7 +8,6 @@
 #include <cstddef>
 
 #include "local_utils.hpp"
-#include <span>
 #include <cstdint>
 #include <ranges>
 #include <string>
@@ -84,7 +83,7 @@ public:
       : row_number(row_) {
 
     auto comma_split = std::views::split(line, SEP);
-    auto it = comma_split.begin();
+    auto comma_it = comma_split.begin();
 
     auto if_err_log = [&](bool predicate, std::string_view msg) {
       if (predicate) {
@@ -93,8 +92,8 @@ public:
     };
 
     auto next = [&]() {
-      assert(it != comma_split.end());
-      auto sub = *it++;
+      assert(comma_it != comma_split.end());
+      auto sub = *comma_it++;
       return std::string_view(sub);
     };
 

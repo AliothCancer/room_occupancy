@@ -6,11 +6,11 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
-#include <fstream>
 
 enum class DiscreteLevel : std::uint8_t {
   Zero,
@@ -45,7 +45,8 @@ template <std::size_t ROWS, std::size_t COLS> struct UciDataFrame {
     std::string line;
     std::getline(csv_file, line);
 
-    assert(UciDataCsvRecord::headers_matches({"Time", "Data"}, std::move(line)));
+    assert(UciDataCsvRecord::headers_matches(
+        {"Time", "Data"}, std::move(line))); // NOLINT(misc-static-assert)
 
     while (std::getline(csv_file, line)) {
       UciDataCsvRecord record(row_number, std::move(line));
