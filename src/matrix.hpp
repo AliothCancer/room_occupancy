@@ -1,9 +1,9 @@
 #ifndef RO_MATRIX
 #define RO_MATRIX
 
+#include "activations.hpp"
 #include "local_utils.hpp"
 #include <algorithm>
-#include <array>
 #include <cassert>
 #include <concepts>
 #include <cstdint>
@@ -11,11 +11,13 @@
 #include <iostream>
 #include <ranges>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 template <class T>
 concept Numeric = std::regular<T> && std::totally_ordered<T> &&
+                  std::is_trivially_copyable_v<T> &&
                   requires(T a, T b) { // supports <,>,<=,>=,!=,==
                     { a + b } -> std::convertible_to<T>;
                     { a * b } -> std::convertible_to<T>;
@@ -26,7 +28,7 @@ static_assert(Numeric<double>);
 static_assert(Numeric<std::uint8_t>);
 
 template <class M>
-concept MatrixLike = requires(const M &m, std::int64_t i) {
+concept MatrixLike = requires(M &m, std::int64_t i) {
   typename M::value_type;
   requires Numeric<typename M::value_type>;
   { M::n_rows } -> std::convertible_to<std::uint64_t>;
@@ -40,15 +42,14 @@ concept MatrixLike = requires(const M &m, std::int64_t i) {
   { m(i, i) } -> std::convertible_to<typename M::value_type>;
 };
 
-template <std::uint64_t ROWS, std::uint64_t COLS, Numeric T = double>
-class Matrix;
+template <class A, class B>
+concept SameShape = MatrixLike<A> && MatrixLike<B> && A::n_rows == B::n_rows &&
+                    A::n_cols == B::n_cols;
 
-template <std::uint64_t ROWS, std::uint64_t COLS, Numeric T = double>
+template <std::uint64_t ROWS, std::uint64_t COLS, Numeric T> class Matrix;
+
+template <std::uint64_t ROWS, std::uint64_t COLS, Numeric T>
 class TransposedView;
-template <MatrixLike A, MatrixLike B>
-  requires(A::n_cols == B::n_rows &&
-           std::same_as<typename A::value_type, typename B::value_type>)
-auto mat_mul(const A &a, const B &b);
 
 /// ROW MAJOR
 template <std::uint64_t ROWS, std::uint64_t COLS, Numeric T> class Matrix {
@@ -70,7 +71,10 @@ public:
   Matrix(Matrix &&) = default;
   Matrix &operator=(Matrix &&) = default;
 
-  Matrix clone() const { return from_vector(std::vector<T>(values)); }
+  // here I copy values using the vector constructor
+  [[nodiscard]] Matrix clone() const {
+    return from_vector(std::vector<T>(values));
+  }
 
   static constexpr std::uint64_t n_rows = ROWS;
   static constexpr std::uint64_t n_cols = COLS;
@@ -79,23 +83,34 @@ public:
   // minimum is ROWS=1, COLS=1 for a scalar
   static_assert(ROWS > 0 && COLS > 0, "Dimensions must be non-zero");
 
-  Matrix(T init_value) : values(COLS * ROWS, init_value) {}
-  Matrix(std::array<T, ROWS * COLS> values_)
-      : values(values_.begin(), values_.end()) {}
+  explicit Matrix(T init_value) : values(COLS * ROWS, init_value) {}
+
+  // necessary cstyle arrays to deduce array size from usage
+  template <std::uint64_t N>
+  explicit Matrix(const T (&arr)[N]) : values(arr, arr + N) {
+    static_assert(ROWS * COLS == N);
+  }
 
   bool operator==(const Matrix &) const = default;
 
   [[nodiscard]] constexpr std::uint64_t cols() const noexcept { return COLS; }
   [[nodiscard]] constexpr std::uint64_t rows() const noexcept { return ROWS; }
 
-  [[nodiscard]] Matrix<COLS, ROWS> transpose() const {
-    auto flat =
-        iter_cols() | std::views::join | std::ranges::to<std::vector<T>>();
-    return Matrix<COLS, ROWS>::from_vector(std::move(flat));
+  // L-value gets copied
+  [[nodiscard]] Matrix<COLS, ROWS, T> transpose() const & {
+    return Matrix<COLS, ROWS, T>::from_vector(
+        iter_cols() | std::views::join | std::ranges::to<std::vector<T>>());
+  }
+  // R-value gets moved
+  [[nodiscard]] Matrix<COLS, ROWS, T> transpose() && {
+    return Matrix<COLS, ROWS, T>::from_vector(
+        std::move(*this).iter_cols() | std::views::join |
+        std::ranges::to<std::vector<T>>());
   }
 
-  [[nodiscard]] auto transpose_view() const [[clang::lifetimebound]] {
-    return TransposedView<COLS, ROWS>(*this);
+  [[nodiscard]] TransposedView<COLS, ROWS, T> transpose_view() const
+      [[clang::lifetimebound]] {
+    return TransposedView<COLS, ROWS, T>(*this);
   }
 
   void print_rows() const {
@@ -119,7 +134,7 @@ public:
     }
   }
 
-  [[nodiscard]] auto iter_rows() const {
+  auto iter_rows() const {
     return std::span<const T>{this->values} | std::views::chunk(COLS);
   }
 
@@ -166,8 +181,15 @@ public:
            });
   }
 
-  static Matrix from_vector(std::vector<double> &&values) {
-    assert(values.size() == ROWS * COLS); // NOLINT(misc-static-assert)
+  template <class Op>
+    requires std::invocable<Op &, T &>
+  void apply_mut(Op op) & {
+    for (auto &i : values)
+      op(i); // NOLINT(readability-braces-around-statements)
+  }
+
+  static Matrix from_vector(std::vector<T> &&values) {
+    assert(values.size() == ROWS * COLS);
     return Matrix(from_vector_tag{}, std::move(values));
   }
 
@@ -175,8 +197,13 @@ public:
   /// converted into unsigned integers (if used) and wrapping add is applied
   /// hiding overflow of negative numbers bypassing corrupting the assertion
   /// logic.
-  const double &operator()(std::int64_t row_index,
-                           std::int64_t column_index) const {
+  T &operator()(std::int64_t row_index, std::int64_t column_index) & {
+    check_bounds(MatIndex{.row = row_index, .col = column_index},
+                 MatBounds{.rows = ROWS, .cols = COLS});
+    return values[column_index + (row_index * COLS)];
+  }
+
+  const T &operator()(std::int64_t row_index, std::int64_t column_index) const & {
     check_bounds(MatIndex{.row = row_index, .col = column_index},
                  MatBounds{.rows = ROWS, .cols = COLS});
     return values[column_index + (row_index * COLS)];
@@ -194,19 +221,23 @@ public:
   using value_type = T;
   static constexpr std::uint64_t n_rows = ROWS;
   static constexpr std::uint64_t n_cols = COLS;
-  explicit TransposedView(const Matrix<COLS, ROWS, T> &m [[clang::lifetimebound]]) : mat(m) {}
+  explicit TransposedView(const Matrix<COLS, ROWS, T> &m
+                          [[clang::lifetimebound]])
+      : mat(m) {}
 
   [[nodiscard]] auto iter_cols() const { return mat.iter_rows(); }
   [[nodiscard]] auto iter_rows() const { return mat.iter_cols(); }
   [[nodiscard]] auto iter_row(std::int64_t row_index) const {
     return mat.iter_col(row_index);
   }
+
   [[nodiscard]] auto iter_col(std::int64_t column_index) const {
     return mat.iter_row(column_index);
   }
   void print_cols() const { mat.print_rows(); }
   void print_rows() const { mat.print_cols(); }
-  const T &operator()(std::int64_t row_index, std::int64_t column_index) const {
+
+  T &operator()(std::int64_t row_index, std::int64_t column_index) {
     check_bounds(MatIndex{.row = row_index, .col = column_index},
                  MatBounds{.rows = ROWS, .cols = COLS});
     return mat(column_index, row_index);
@@ -221,33 +252,81 @@ static_assert(MatrixLike<TransposedView<3, 2, std::uint8_t>>);
 
 // ABSTRACT MATRIX OP
 
-template<std::uint64_t ROWS, std::uint64_t COLS, Numeric T>
- auto add_bias(Matrix<ROWS, COLS, T> &mat, T bias) {
-     for (auto i: mat.values){
-         *i += bias;
-     }
- }
 
-template <MatrixLike A, MatrixLike B>
-  requires(A::n_cols == B::n_rows &&
-           std::same_as<typename A::value_type, typename B::value_type>)
-auto mat_mul(const A &a, const B &b) {
-  std::vector<typename A::value_type> new_values;
-  new_values.reserve(A::n_rows * B::n_cols);
+template <class Act = activations::Identity, MatrixLike X, MatrixLike W>
+  requires(X::n_cols == W::n_rows &&
+           std::same_as<typename X::value_type, typename W::value_type>)
+void mat_mul(
+    Matrix<X::n_rows, W::n_cols, typename X::value_type> &z,
+    const X &x,
+    const W &w,
+    const Matrix<1, W::n_cols, typename X::value_type> *bias = nullptr) {
+  using T = X::value_type;
 
-  for (auto row : a.iter_rows()) {
-    for (auto col : b.iter_cols()) {
-      auto sum_el = std::views::zip_transform(std::multiplies<>{}, row, col);
-      double el_ij = std::ranges::fold_left(sum_el, 0.0, std::plus<>{});
-      new_values.push_back(el_ij);
+  for (auto [i, row] : x.iter_rows() | std::views::enumerate) {
+    for (auto [j, col] : w.iter_cols() | std::views::enumerate) {
+      T acc = std::ranges::fold_left(
+          std::views::zip_transform(std::multiplies<>{}, row, col), T{},
+          std::plus<>{});
+      if (bias) {
+        acc += (*bias)(0, j); // bias 1 x OUT, broadcast sulle righe
+      }
+      z(i, j) = Act::forward(acc);
     }
   }
-  return Matrix<A::n_rows, B::n_cols, typename A::value_type>::from_vector(
-      std::move(new_values));
 }
 
+/// left is modified
+template <std::uint64_t A_ROWS, std::uint64_t A_COLS, Numeric T, MatrixLike B>
+  requires(A_COLS == B::n_cols && B::n_rows == 1 &&
+           std::same_as<T, typename B::value_type>)
+void add_bias_row_wise(Matrix<A_ROWS, A_COLS, T> &z, const B &bias) {
+  for (auto a_row : z.iter_rows_mut()) {
+    for (std::uint64_t i = 0; i < A_COLS; i++) {
+      a_row[i] += bias.iter_rows()[0][i];
+    }
+  }
+}
 
+template <MatrixLike A, MatrixLike B, class Op>
+  requires SameShape<A, B> &&
+           std::convertible_to<typename B::value_type,
+                               typename A::value_type> &&
+           std::regular_invocable<Op &, typename A::value_type,
+                                  typename B::value_type>
+auto zip_with(const A &a, const B &b, Op op) {
+  using TA = A::value_type;
+  using TB = B::value_type;
 
+  // removing references and get the resulting type of the operation
+  using R = std::remove_cvref_t<std::invoke_result_t<Op &, TA, TB>>;
+
+  auto out = std::views::zip_transform(op, a.iter_rows() | std::views::join,
+                                       b.iter_rows() | std::views::join) |
+             std::ranges::to<std::vector<R>>();
+
+  return Matrix<A::n_rows, A::n_cols, R>::from_vector(std::move(out));
+}
+
+/// Left argument define the output `Numeric` type and right must be convertible
+/// to left
+template <MatrixLike A, MatrixLike B>
+Matrix<A::n_rows, A::n_cols, typename A::value_type>
+element_wise_add(const A &a, const B &b) {
+  return zip_with(a, b, std::plus<>{});
+}
+/// Left argument define the output `Numeric` type and right must be convertible
+/// to left
+template <MatrixLike A, MatrixLike B>
+auto element_wise_sub(const A &a, const B &b) {
+  return zip_with(a, b, std::minus<>{});
+}
+/// Left argument define the output `Numeric` type and right must be convertible
+/// to left
+template <MatrixLike A, MatrixLike B>
+auto element_wise_mul(const A &a, const B &b) {
+  return zip_with(a, b, std::multiplies<>{});
+}
 #endif
 /*
  * 1 2 3

@@ -2,12 +2,12 @@
 // #include "dataframe.hpp"
 
 #include "matrix.hpp"
-//#include <array>
-//#include <cstdint>
-//#include <iostream>
-//#include <ranges>
-//#include <utility>
-//#include <vector>
+// #include <array>
+// #include <cstdint>
+// #include <iostream>
+// #include <ranges>
+// #include <utility>
+// #include <vector>
 
 int main() {
   // const std::size_t ROWS = 10129;
@@ -25,26 +25,69 @@ int main() {
   // std::cout << "\n\n";
   // m.print_cols();
 
-  // TODO!! NEED TO TEST MATMUL
-  Matrix<2,1> m2({
-      1.5,
-      2,
+  // TOY NN 2 -> 4 -> 2
+  auto input = Matrix<12,2, double>({
+      1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0,
+      2.0, 4.0, 1.0, 8.0, 5.0, 3.0, 6.0, 9.0, 2.0, 7.0,  4.0,  1.0,
   });
-  Matrix<3,2> m1({
-      1,2,
-      1,2.3,
-      1,2,
+  auto output = Matrix<12,1, double>({
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
   });
 
+  Matrix<2, 4, double> w1({
+      0.1,
+      .5,
+      0.2,
+      0.4,
+      0.4,
+      1.0,
+      0.8,
+      0.3,
+  });
+  Matrix<1, 4, double> b1({
+      0.4,
+      1.0,
+      0.8,
+      0.3,
+  });
 
-  auto m3 = mat_mul(m1, m2);
+  Matrix<4, 2,double> w2({
+      0.1,
+      .5,
+      0.2,
+      0.4,
+      0.4,
+      1.0,
+      0.8,
+      0.3,
+  });
+  Matrix<1, 4, double> b2({
+      0.4,
+      1.0,
+      0.8,
+      0.3,
+  });
+  Matrix<4, 2, double> output_layer = w1.transpose();
+
+  Matrix<12,4, double> z1(0.0);
+  mat_mul(z1, input, w1, &b1);
 
 
-  // auto m7 = m3;
-  m3.print_cols();
-  //const auto &m4 = m3.transpose_view();
-  //m4.print_cols();
+  z1.print_rows();
 
+  // input_layer.print_cols();
+  // output_layer.print_cols();
 
   return 0;
 }

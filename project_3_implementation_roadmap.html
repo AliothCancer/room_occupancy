@@ -105,9 +105,9 @@ window.Quarto = {
 <li><label><input type="checkbox" checked=""><code>rows()</code> / <code>cols()</code>: return row and column counts.</label></li>
 <li><label><input type="checkbox" checked=""><code>operator()(r, c)</code> (<code>const</code> &amp; non-<code>const</code>): bounds-checked access via <code>r * cols_ + c</code>.</label></li>
 <li><label><input type="checkbox" checked=""><code>matmul(A, B)</code>: matrix multiplication verifying <code>A.cols() == B.rows()</code>.</label></li>
-<li><label><input type="checkbox"><code>transpose(A)</code>: return transposed matrix <span class="math inline">\((A^T)_{c,r} = A_{r,c}\)</span>.</label></li>
-<li><label><input type="checkbox"><code>add_bias(A, b)</code>: add <span class="math inline">\(m \times 1\)</span> bias entry <span class="math inline">\(b_r\)</span> to every column in row <span class="math inline">\(r\)</span>.</label></li>
-<li><label><input type="checkbox"><code>hadamard(A, B)</code>: element-wise multiplication <span class="math inline">\(C_{r,c} = A_{r,c} B_{r,c}\)</span> for equal shapes.</label></li>
+<li><label><input type="checkbox" checked=""><code>transpose(A)</code>: return transposed matrix <span class="math inline">\((A^T)_{c,r} = A_{r,c}\)</span>.</label></li>
+<li><label><input type="checkbox" checked=""><code>add_bias(A, b)</code>: add <span class="math inline">\(m \times 1\)</span> bias entry <span class="math inline">\(b_r\)</span> to every column in row <span class="math inline">\(r\)</span>.</label></li>
+<li><label><input type="checkbox" checked=""><code>hadamard(A, B)</code>: element-wise multiplication <span class="math inline">\(C_{r,c} = A_{r,c} B_{r,c}\)</span> for equal shapes.</label></li>
 <li><label><input type="checkbox"><code>row_sums(A)</code>: return <span class="math inline">\(m \times 1\)</span> column matrix with <span class="math inline">\(s_r = \sum_{c=0}^{n-1} A_{r,c}\)</span>.</label></li>
 </ul></li>
 </ul></li>

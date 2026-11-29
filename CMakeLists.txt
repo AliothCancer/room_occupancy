@@ -16,5 +16,5 @@ if(MSVC)
 else()
   target_compile_options(
   ro_app PRIVATE -Wall -Wextra -Wpedantic
-  -Werror -Wdangling-else -Wreturn-local-addr)
+-Werror -Wdangling-else -Wreturn-local-addr -Wpessimizing-move -Wredundant-move)
 endif()

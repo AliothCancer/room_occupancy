@@ -32,7 +32,7 @@ template <std::size_t ROWS, std::size_t COLS> struct UciDataFrame {
 
   std::vector<std::string> columns;
 
-  Matrix<ROWS, COLS> data;
+  Matrix<ROWS, COLS, double> data;
 
   std::vector<std::vector<std::string>> metadata_columns;
   std::vector<std::vector<std::vector<std::string>>> metadata;

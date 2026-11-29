@@ -19,8 +19,8 @@
     - [x] `operator()(r, c)` (`const` & non-`const`): bounds-checked access via `r * cols_ + c`.
     - [x] `matmul(A, B)`: matrix multiplication verifying `A.cols() == B.rows()`.
     - [x] `transpose(A)`: return transposed matrix $(A^T)_{c,r} = A_{r,c}$.
-    - [ ] `add_bias(A, b)`: add $m \times 1$ bias entry $b_r$ to every column in row $r$.
-    - [ ] `hadamard(A, B)`: element-wise multiplication $C_{r,c} = A_{r,c} B_{r,c}$ for equal shapes.
+    - [x] `add_bias(A, b)`: add $m \times 1$ bias entry $b_r$ to every column in row $r$.
+    - [x] `hadamard(A, B)`: element-wise multiplication $C_{r,c} = A_{r,c} B_{r,c}$ for equal shapes.
     - [ ] `row_sums(A)`: return $m \times 1$ column matrix with $s_r = \sum_{c=0}^{n-1} A_{r,c}$.
 
 - **Toy Dataset & Neural Network Math ($2 \to 4 \to 2$)**
