@@ -1,7 +1,11 @@
 
 // #include "dataframe.hpp"
 
+#include "local_utils.hpp"
 #include "matrix.hpp"
+
+#include <tuple>
+#include <vector>
 // #include <array>
 // #include <cstdint>
 // #include <iostream>
@@ -26,11 +30,11 @@ int main() {
   // m.print_cols();
 
   // TOY NN 2 -> 4 -> 2
-  auto input = Matrix<12,2, double>({
+  auto input = Matrix<double>(Shape(12,2),{
       1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0,
       2.0, 4.0, 1.0, 8.0, 5.0, 3.0, 6.0, 9.0, 2.0, 7.0,  4.0,  1.0,
   });
-  auto output = Matrix<12,1, double>({
+  auto output = Matrix<double>(Shape(12,1),{
       1.0,
       0.0,
       1.0,
@@ -45,7 +49,7 @@ int main() {
       0.0,
   });
 
-  Matrix<2, 4, double> w1({
+  Matrix<double> w1(Shape(2, 4),{
       0.1,
       .5,
       0.2,
@@ -55,14 +59,14 @@ int main() {
       0.8,
       0.3,
   });
-  Matrix<1, 4, double> b1({
+  Matrix<double> b1(Shape(1, 4),{
       0.4,
       1.0,
       0.8,
       0.3,
   });
 
-  Matrix<4, 2,double> w2({
+  Matrix<double> w2(Shape(1, 4),{
       0.1,
       .5,
       0.2,
@@ -72,15 +76,15 @@ int main() {
       0.8,
       0.3,
   });
-  Matrix<1, 4, double> b2({
+  Matrix<double> b2(Shape(1, 4),{
       0.4,
       1.0,
       0.8,
       0.3,
   });
-  Matrix<4, 2, double> output_layer = w1.transpose();
+  Matrix<double> output_layer = w1.transpose();
 
-  Matrix<12,4, double> z1(0.0);
+  Matrix<double> z1(Shape(12,4) , std::vector<double>(0.0));
   mat_mul(z1, input, w1, &b1);
 
 
@@ -89,5 +93,10 @@ int main() {
   // input_layer.print_cols();
   // output_layer.print_cols();
 
+
+
+
+  //const auto& logits = std::get<Matrix<double>>(out);
+  //logits.print_rows();
   return 0;
 }

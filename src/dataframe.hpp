@@ -2,6 +2,7 @@
 #define RO_DATAFRAME
 
 #include "csv_deserialization.hpp"
+#include "local_utils.hpp"
 #include "matrix.hpp"
 #include <cassert>
 #include <cstddef>
@@ -9,6 +10,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -25,14 +27,15 @@ enum class BinaryLevel : std::uint8_t {
   One,
 };
 
-template <std::size_t ROWS, std::size_t COLS> struct UciDataFrame {
+template <std::uint64_t ROWS, std::uint64_t COLS> struct UciDataFrame {
 
   /// Row id
   std::vector<size_t> id;
 
   std::vector<std::string> columns;
 
-  Matrix<ROWS, COLS, double> data;
+  Matrix<double> data =
+      Matrix<double>(Shape(ROWS, COLS), std::vector<double>(0.0));
 
   std::vector<std::vector<std::string>> metadata_columns;
   std::vector<std::vector<std::vector<std::string>>> metadata;
@@ -60,8 +63,7 @@ template <std::size_t ROWS, std::size_t COLS> struct UciDataFrame {
     }
   }
 
-  /// assumes row index/number is correct and cannot be overridden
-  void assign_record(const UciDataCsvRecord &&record);
+
 };
 
 #endif

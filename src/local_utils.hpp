@@ -68,12 +68,12 @@ struct MatIndex {
       return MatIndex{.row=i, .col=0};
   }
 };
-struct MatBounds {
+struct Shape {
   const std::uint64_t rows;
   const std::uint64_t cols;
 };
 
-inline void check_bounds(MatIndex ind, MatBounds bounds) {
+inline void check_bounds(MatIndex ind, Shape bounds) {
   if (ind.row < 0 || std::cmp_greater_equal(ind.row, bounds.rows)) {
     throw_out_of_range("row", ind.row, bounds.rows);
   }
