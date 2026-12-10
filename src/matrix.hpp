@@ -47,6 +47,19 @@ concept MatrixLike = requires(const M &m, std::int64_t i) {
 template <Numeric T> class Matrix;
 template <Numeric T> class TransposedView;
 
+
+
+// Runtime shape compatibility checks (since dimensions are dynamic in Matrix<T>)
+template <MatrixLike A, MatrixLike B>
+[[nodiscard]] constexpr bool has_same_shape(const A &a, const B &b) noexcept {
+  return a.rows() == b.rows() && a.cols() == b.cols();
+}
+
+template <MatrixLike A, MatrixLike B>
+[[nodiscard]] constexpr bool can_mat_mul(const A &a, const B &b) noexcept {
+  return a.cols() == b.rows();
+}
+
 /// ROW MAJOR
 template <Numeric T> class Matrix {
   // must be private
@@ -80,7 +93,12 @@ public:
       : rows_(shape.rows), cols_(shape.cols), values(std::move(values_)) {
     // minimum is rows=1, cols=1 for a scalar
     assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
-    assert(values.size() == rows_ * cols_);
+    if (values.size() != rows_ * cols_) {
+        std::cerr << "Matrix dimension mismatch: got " << values.size()
+                  << " elements, expected " << rows_ << "x" << cols_
+                  << " (" << rows_ * cols_ << ")\n";
+        assert(false);
+    }
   }
 
   // here I copy values using the vector constructor
@@ -269,10 +287,11 @@ static_assert(MatrixLike<TransposedView<std::uint8_t>>);
 
 // ABSTRACT MATRIX OP
 
-template <class Act = activations::Identity, MatrixLike X, MatrixLike W>
-  requires std::same_as<typename X::value_type, typename W::value_type>
-void mat_mul(Matrix<typename X::value_type> &z, const X &x, const W &w,
-             const Matrix<typename X::value_type> *bias = nullptr) {
+template <class Act = activations::Identity, MatrixLike Z, MatrixLike X, MatrixLike W, MatrixLike B>
+  requires std::convertible_to<typename Z::value_type, typename X::value_type>
+  && std::convertible_to<typename Z::value_type, typename W::value_type>
+void mat_mul(Z &z, const X &x, const W &w,
+             const B *bias = nullptr) {
   using T = X::value_type;
 
   assert(x.cols() == w.rows());
@@ -287,7 +306,7 @@ void mat_mul(Matrix<typename X::value_type> &z, const X &x, const W &w,
           std::views::zip_transform(std::multiplies<>{}, row, col), T{},
           std::plus<>{});
       if (bias) {
-        acc += (*bias)(0, j); // bias 1 x OUT, broadcast sulle righe
+        acc += (*bias)(0, j); // bias 1 x OUT, broadcast on the rows
       }
       z(i, j) = Act::forward(acc);
     }
@@ -313,8 +332,8 @@ template <MatrixLike A, MatrixLike B, class Op>
            std::regular_invocable<Op &, typename A::value_type,
                                   typename B::value_type>
 auto zip_with(const A &a, const B &b, Op op) {
-  using TA = typename A::value_type;
-  using TB = typename B::value_type;
+  using TA = A::value_type;
+  using TB = B::value_type;
 
   assert(a.rows() == b.rows() && a.cols() == b.cols());
 

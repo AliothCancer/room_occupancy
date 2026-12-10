@@ -4,20 +4,14 @@
 
 
 ```
-# Csv serialization
-csv_serialization.hpp
-
-# Matrici
-matrix.cpp
-matrix.hpp
-
-# Layer
-layer.cpp
-layer.hpp
-
-# Activation function
-activation_function.cpp
-activation_function.hpp
+src
+├── main.cpp
+├── local_utils.hpp
+├── matrix.hpp
+├── activations.hpp
+├── layer.hpp
+├── dataframe.hpp
+└── csv_deserialization.hpp
 ```
 
 # Library
@@ -35,11 +29,12 @@ template <std::size_t ROWS, std::size_t COLS> class Matrix {
 ### Usage
  - Example of instanciation:
 ```cpp
-Matrix<3,2> m2({
-        1,2,
-        1,2,
-        1,2,
-    });
+Matrix<double> b2(std::tuple(1, 4),{
+    0.4,
+    1.0,
+    0.8,
+    0.3,
+});
 
 Matrix<2,1> me({4.0, 3.0});
 

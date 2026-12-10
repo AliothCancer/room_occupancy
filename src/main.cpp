@@ -66,25 +66,9 @@ int main() {
       0.3,
   });
 
-  Matrix<double> w2(Shape(1, 4),{
-      0.1,
-      .5,
-      0.2,
-      0.4,
-      0.4,
-      1.0,
-      0.8,
-      0.3,
-  });
-  Matrix<double> b2(Shape(1, 4),{
-      0.4,
-      1.0,
-      0.8,
-      0.3,
-  });
-  Matrix<double> output_layer = w1.transpose();
 
-  Matrix<double> z1(Shape(12,4) , std::vector<double>(0.0));
+  Matrix<double> z1(Shape(12,4) , 0.0);
+  z1.print_rows();
   mat_mul(z1, input, w1, &b1);
 
 

@@ -14,6 +14,7 @@ public:
   virtual ~Layer() = default;
 
   virtual const Matrix<T>& forward(const Matrix<T>& input) = 0;
+  virtual const Matrix<T>& backward(const Matrix<T>& input) = 0;
   [[nodiscard]] virtual const Matrix<T>& output() const noexcept = 0;
 };
 
