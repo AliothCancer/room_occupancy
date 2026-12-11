@@ -1,9 +1,13 @@
 
 // #include "dataframe.hpp"
 
+#include "layer.hpp"
 #include "local_utils.hpp"
 #include "matrix.hpp"
+#include "sequential.hpp"
 
+#include <cstdint>
+#include <memory>
 #include <tuple>
 #include <vector>
 // #include <array>
@@ -29,58 +33,16 @@ int main() {
   // std::cout << "\n\n";
   // m.print_cols();
 
-  // TOY NN 2 -> 4 -> 2
-  auto input = Matrix<double>(Shape(12,2),{
-      1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0,
-      2.0, 4.0, 1.0, 8.0, 5.0, 3.0, 6.0, 9.0, 2.0, 7.0,  4.0,  1.0,
-  });
-  auto output = Matrix<double>(Shape(12,1),{
-      1.0,
-      0.0,
-      1.0,
-      0.0,
-      1.0,
-      0.0,
-      1.0,
-      0.0,
-      1.0,
-      0.0,
-      1.0,
-      0.0,
-  });
+  constexpr std::uint64_t batch_size = 32;
 
-  Matrix<double> w1(Shape(2, 4),{
-      0.1,
-      .5,
-      0.2,
-      0.4,
-      0.4,
-      1.0,
-      0.8,
-      0.3,
-  });
-  Matrix<double> b1(Shape(1, 4),{
-      0.4,
-      1.0,
-      0.8,
-      0.3,
-  });
+  Sequential<double> net(
+      std::make_unique<DenseLayer<double>>("Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
+      std::make_unique<ReLULayer>("Relu1",Shape{.rows = batch_size, .cols = 8}),
+      std::make_unique<DenseLayer<double>>("Dense2",Shape{.rows = batch_size, .cols = 8}, 2)
+  );
 
+  const Matrix<double>& logits = net.forward(Matrix<double>(Shape(32,12), 2.0));
 
-  Matrix<double> z1(Shape(12,4) , 0.0);
-  z1.print_rows();
-  mat_mul(z1, input, w1, &b1);
-
-
-  z1.print_rows();
-
-  // input_layer.print_cols();
-  // output_layer.print_cols();
-
-
-
-
-  //const auto& logits = std::get<Matrix<double>>(out);
-  //logits.print_rows();
+  logits.print_rows();
   return 0;
 }

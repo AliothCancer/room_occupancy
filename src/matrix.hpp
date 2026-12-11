@@ -103,7 +103,7 @@ public:
 
   // here I copy values using the vector constructor
   [[nodiscard]] Matrix clone() const {
-    return Matrix(rows_, cols_, std::vector<T>(values));
+    return Matrix(Shape(rows_, cols_), std::vector<T>(values));
   }
 
   explicit Matrix(Shape shape, T init_value = T{})
