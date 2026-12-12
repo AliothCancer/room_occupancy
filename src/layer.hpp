@@ -13,9 +13,14 @@
 #include <utility>
 
 template <Numeric T = double> class Layer {
+  std::string name_;
+
 public:
   static constexpr double learning_rate = 0.05;
+  explicit Layer(std::string name) : name_(std::move(name)) {}
   virtual ~Layer() = default;
+
+  [[nodiscard]] const std::string &name() const noexcept { return name_; }
 
   virtual const Matrix<T> &forward(const Matrix<T> &input) = 0;
   virtual const Matrix<T> &backward(const Matrix<T> &grad_output) = 0;
@@ -24,7 +29,6 @@ public:
 };
 
 template <Numeric T = double> class DenseLayer : public Layer<T> {
-  std::string name_;
   Matrix<T> weights_;
   Matrix<T> bias_;
   Matrix<T> output_;
@@ -36,7 +40,8 @@ template <Numeric T = double> class DenseLayer : public Layer<T> {
 
 public:
   DenseLayer(std::string name, Shape input_shape, std::uint64_t out_hidd_features)
-    :   name_(std::move(name)), weights_(Shape{.rows = input_shape.cols, .cols = out_hidd_features}, T{}),
+      : Layer<T>(std::move(name)),
+        weights_(Shape{.rows = input_shape.cols, .cols = out_hidd_features}, T{}),
         bias_(Shape{.rows = 1, .cols = out_hidd_features}, T{}),
         output_(Shape{.rows = input_shape.rows, .cols = out_hidd_features}, T{}),
         input_cache_(input_shape, T{}),
@@ -106,8 +111,9 @@ class ActivationLayer : public Layer<T> {
   Matrix<T> grad_input_;
 
 public:
-  explicit ActivationLayer(Shape shape)
-      : output_(shape, T{}), input_cache_(shape, T{}), grad_input_(shape, T{}) {}
+  ActivationLayer(std::string name, Shape shape)
+      : Layer<T>(std::move(name)), output_(shape, T{}), input_cache_(shape, T{}),
+        grad_input_(shape, T{}) {}
 
   const Matrix<T> &forward(const Matrix<T> &input) override {
     if (!has_same_shape(input, output_)) {
