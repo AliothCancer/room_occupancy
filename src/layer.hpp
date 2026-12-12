@@ -45,7 +45,9 @@ public:
         grad_bias_(Shape{.rows = 1, .cols = out_hidd_features}, T{}) {}
 
   const Matrix<T> &forward(const Matrix<T> &input) override {
-
+    if (!has_same_shape(input, input_cache_)) {
+      throw std::invalid_argument("DenseLayer::forward: shape mismatch");
+    }
     input_cache_ = input.clone();
     mat_mul(output_, input, weights_, &bias_);
     return output_;
