@@ -12,7 +12,7 @@
 #include <iostream>
 #include <ranges>
 #include <span>
-#include <tuple>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -141,7 +141,7 @@ public:
                          std::ranges::to<std::vector<T>>());
   }
 
-  [[nodiscard]] TransposedView<T> transpose_view() const
+  [[nodiscard]] TransposedView<T> transposed_view() const
       [[clang::lifetimebound]] {
     return TransposedView<T>(*this);
   }
@@ -287,17 +287,26 @@ static_assert(MatrixLike<TransposedView<std::uint8_t>>);
 
 // ABSTRACT MATRIX OP
 
-template <class Act = activations::Identity, MatrixLike Z, MatrixLike X, MatrixLike W, MatrixLike B>
-  requires std::convertible_to<typename Z::value_type, typename X::value_type>
-  && std::convertible_to<typename Z::value_type, typename W::value_type>
-void mat_mul(Z &z, const X &x, const W &w,
+template <class Act = activations::Identity, MatrixLike X, MatrixLike W, MatrixLike B, Numeric T>
+  requires std::convertible_to<T, typename X::value_type>
+  && std::convertible_to<T, typename W::value_type>
+void mat_mul(Matrix<T> &z, const X &x, const W &w,
              const B *bias = nullptr) {
-  using T = X::value_type;
 
-  assert(x.cols() == w.rows());
-  assert(z.rows() == x.rows() && z.cols() == w.cols());
-  if (bias) {
-    assert(bias->rows() == 1 && bias->cols() == w.cols());
+  if (!can_mat_mul(x, w)) {
+    throw std::invalid_argument(std::format(
+        "mat_mul: incompatible inner dimensions, x is {}x{} and w is {}x{}",
+        x.rows(), x.cols(), w.rows(), w.cols()));
+  }
+  if (z.rows() != x.rows() || z.cols() != w.cols()) {
+    throw std::invalid_argument(std::format(
+        "mat_mul: output shape mismatch, expected {}x{} for ({}x{})*({}x{}), got {}x{}",
+        x.rows(), w.cols(), x.rows(), x.cols(), w.rows(), w.cols(), z.rows(), z.cols()));
+  }
+  if (bias && (bias->rows() != 1 || bias->cols() != w.cols())) {
+    throw std::invalid_argument(std::format(
+        "mat_mul: bias shape mismatch, expected 1x{}, got {}x{}",
+        w.cols(), bias->rows(), bias->cols()));
   }
 
   for (auto [i, row] : x.iter_rows() | std::views::enumerate) {
@@ -313,60 +322,37 @@ void mat_mul(Z &z, const X &x, const W &w,
   }
 }
 
-/// left is modified
-template <Numeric T, MatrixLike B>
-  requires std::same_as<T, typename B::value_type>
-void add_bias_row_wise(Matrix<T> &z, const B &bias) {
-  assert(z.cols() == bias.cols() && bias.rows() == 1);
 
-  for (auto a_row : z.iter_rows_mut()) {
-    for (std::uint64_t i = 0; i < z.cols(); i++) {
-      a_row[i] += bias.iter_rows()[0][i];
-    }
-  }
-}
-
-template <MatrixLike A, MatrixLike B, class Op>
+template <Numeric R, MatrixLike A, MatrixLike B, class Op>
   requires std::convertible_to<typename B::value_type,
                                typename A::value_type> &&
            std::regular_invocable<Op &, typename A::value_type,
-                                  typename B::value_type>
-auto zip_with(const A &a, const B &b, Op op) {
-  using TA = A::value_type;
-  using TB = B::value_type;
+                                  typename B::value_type> &&
+           std::convertible_to<
+               std::invoke_result_t<Op &, typename A::value_type,
+                                    typename B::value_type>,
+               R>
+void zip_with(Matrix<R> &out, const A &a, const B &b, Op op) {
+  if (!has_same_shape(a, b)) {
+    throw std::invalid_argument(std::format(
+        "zip_with: input shape mismatch, a is {}x{} and b is {}x{}",
+        a.rows(), a.cols(), b.rows(), b.cols()));
+  }
+  if (!has_same_shape(out, a)) {
+    throw std::invalid_argument(std::format(
+        "zip_with: output shape mismatch, expected {}x{}, got {}x{}",
+        a.rows(), a.cols(), out.rows(), out.cols()));
+  }
 
-  assert(a.rows() == b.rows() && a.cols() == b.cols());
-
-  // removing references and get the resulting type of the operation
-  using R = std::remove_cvref_t<std::invoke_result_t<Op &, TA, TB>>;
-
-  auto out = std::views::zip_transform(op, a.iter_rows() | std::views::join,
-                                       b.iter_rows() | std::views::join) |
-             std::ranges::to<std::vector<R>>();
-
-  return Matrix<R>(a.rows(), a.cols(), std::move(out));
+  for (auto [dst, lhs, rhs] :
+       std::views::zip(out.iter_rows_mut() | std::views::join,
+                       a.iter_rows() | std::views::join,
+                       b.iter_rows() | std::views::join)) {
+    dst = static_cast<R>(op(lhs, rhs));
+  }
 }
 
-/// Left argument define the output `Numeric` type and right must be convertible
-/// to left
-template <MatrixLike A, MatrixLike B>
-Matrix<typename A::value_type> element_wise_add(const A &a, const B &b) {
-  return zip_with(a, b, std::plus<>{});
-}
 
-/// Left argument define the output `Numeric` type and right must be convertible
-/// to left
-template <MatrixLike A, MatrixLike B>
-auto element_wise_sub(const A &a, const B &b) {
-  return zip_with(a, b, std::minus<>{});
-}
-
-/// Left argument define the output `Numeric` type and right must be convertible
-/// to left
-template <MatrixLike A, MatrixLike B>
-auto element_wise_mul(const A &a, const B &b) {
-  return zip_with(a, b, std::multiplies<>{});
-}
 
 #endif
 /*

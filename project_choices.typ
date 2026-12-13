@@ -12,7 +12,7 @@
 - show `Numeric` concept definition code block
 - `TransposedMatrix` immutable wrapper over an existing `Matrix` which allow iteration of columns and rows over the transposed representation of the original `Matrix`. Interally it has a `const` reference to a `Matrix`, so it does not allocate a new `Matrix`, even though a copying `transpose` method and a moving `transpose` method are provided for `Matrix`.
 - `MatrixLike` concept for common behavior between `Matrix` and `TransposedMatrix`.
-- `mat_mul` (implemented for `Matrix` only due to): take two `MatrixLike` const/immutable reference and assign each resulting value to the output `MatrixLike` which is taken as a mutable reference. Additionally, it has a `bias` optional argument which allow for taking a bias and applying it to each row of the `Matrix`
+- `mat_mul` (implemented for `Matrix` only due to mutability): take two `MatrixLike` const/immutable reference and assign each resulting value to the output `Matrix` which is taken as a mutable reference. Additionally, it has a `bias` optional argument which allow for taking a bias and applying it to each row of the `Matrix`
 
 = Layer implementation
 == Zero alloc implementation
@@ -22,6 +22,13 @@
 == Propagation
 === Forward
 - The layer will hold the reference to the previous layer output as input, and mutate its internal output state
+
+= Sequential
+The class which instances a neural net, it lets you define the layers with variadic arguments.
+
+  == Dimensionality check
+  Instead of adding checks on every forward and backard call, one full check in the constructor is used. Exceptions are generated from the `mat_mul` and propagated to the main and enriched with information about the context in which they are raised to provide useful and clear error messages.
+
 
 = Deserialization of csv file
 == Parsing a csv

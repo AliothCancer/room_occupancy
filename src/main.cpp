@@ -8,8 +8,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <tuple>
-#include <vector>
 // #include <array>
 // #include <cstdint>
 // #include <iostream>
@@ -38,10 +36,11 @@ int main() {
   Sequential<double> net(
       std::make_unique<DenseLayer<double>>("Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
       std::make_unique<ReLULayer>("Relu1",Shape{.rows = batch_size, .cols = 8}),
-      std::make_unique<DenseLayer<double>>("Dense2",Shape{.rows = batch_size, .cols = 8}, 2)
+      std::make_unique<DenseLayer<double>>("Dense2",Shape{.rows = batch_size, .cols = 8}, 2),
+      std::make_unique<SigmoidLayer>("Sigmoid", Shape{.rows= batch_size, .cols=2})
   );
 
-  const Matrix<double>& logits = net.forward(Matrix<double>(Shape(32,12), 2.0));
+  const Matrix<double>& logits = net.forward(Matrix<double>(Shape(32,16), 2.0));
 
   logits.print_rows();
   return 0;
