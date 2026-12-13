@@ -6,6 +6,7 @@
 #include "matrix.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <exception>
 #include <format>
 #include <functional>
 #include <ranges>
@@ -27,10 +28,6 @@ public:
   virtual const Matrix<T> &backward(const Matrix<T> &grad_output) = 0;
   [[nodiscard]] virtual Shape input_shape() const noexcept = 0;
   [[nodiscard]] virtual const Matrix<T> &output() const noexcept = 0;
-  [[nodiscard]] virtual Shape output_shape() const noexcept{
-      auto o_mat = output();
-  return Shape{.rows=o_mat.rows(), .cols=o_mat.cols()};
-  }
   virtual void update(double lr = learning_rate) = 0;
 };
 
@@ -58,7 +55,7 @@ public:
   const Matrix<T> &forward(const Matrix<T> &input) override {
     try {
       mat_mul(output_, input, weights_, &bias_);
-      input_cache_ = input.clone();
+      input_cache_.copy_from(input);
       return output_;
     } catch (const std::exception &e) {
       throw std::invalid_argument(
@@ -68,10 +65,8 @@ public:
 
   const Matrix<T> &backward(const Matrix<T> &grad_output) override {
     try {
-      constexpr const Matrix<T> *no_bias = nullptr;
-
       // grad_weights_ = input_cache_^T * grad_output
-      mat_mul(grad_weights_, input_cache_.transposed_view(), grad_output, no_bias);
+      mat_mul(grad_weights_, input_cache_.transposed_view(), grad_output);
 
       // grad_bias_ = sum over rows of grad_output
       for (std::uint64_t j = 0; j < grad_output.cols(); ++j) {
@@ -80,7 +75,7 @@ public:
       }
 
       // grad_input_ = grad_output * weights_^T
-      mat_mul(grad_input_, grad_output, weights_.transposed_view(), no_bias);
+      mat_mul(grad_input_, grad_output, weights_.transposed_view());
 
       return grad_input_;
     } catch (const std::exception &e) {
@@ -134,7 +129,7 @@ public:
           "ActivationLayer '{}' forward failed: expected {}x{}, got {}x{}",
           this->name(), output_.rows(), output_.cols(), input.rows(), input.cols()));
     }
-    input_cache_ = input.clone();
+    input_cache_.copy_from(input);
 
     for (auto [in_row, out_row] :
          std::views::zip(input.iter_rows(), output_.iter_rows_mut())) {
