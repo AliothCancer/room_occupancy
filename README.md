@@ -29,20 +29,7 @@ template <std::size_t ROWS, std::size_t COLS> class Matrix {
 ### Usage
  - Example of instanciation:
 ```cpp
-Matrix<double> b2(std::tuple(1, 4),{
-    0.4,
-    1.0,
-    0.8,
-    0.3,
-});
-
-Matrix<2,1> me({4.0, 3.0});
-
-// Equal expression
-Matrix<1,1> me2(std::array{4.0});
-Matrix<1,1> me2_1(4.0);
-
-Matrix<13,23> me2_1(0.0);
+...
 ```
 Note:
 The declared dimension through generics define how the inside vector is iterated
@@ -66,7 +53,7 @@ Here the choice to not use overload methods is justified because would hide the 
 
   - `operator()(long row_index, long column_index)` 
 
-All this methods are implemented using ranges, span and views.
+All this methods are implemented using ranges, span and views on the inner vector.
 
 **Justification 2: signed indexes**
 The project specs says: `const and non-const operator()(r,c) using r * cols_ + c; reject r >= rows_ or c >= cols_`
