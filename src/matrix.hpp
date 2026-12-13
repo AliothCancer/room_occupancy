@@ -47,9 +47,7 @@ concept MatrixLike = requires(const M &m, std::int64_t i) {
 template <Numeric T> class Matrix;
 template <Numeric T> class TransposedView;
 
-
-
-// Runtime shape compatibility checks (since dimensions are dynamic in Matrix<T>)
+// Runtime and comptime (if possible) shape compatibility checks
 template <MatrixLike A, MatrixLike B>
 [[nodiscard]] constexpr bool has_same_shape(const A &a, const B &b) noexcept {
   return a.rows() == b.rows() && a.cols() == b.cols();
@@ -76,8 +74,7 @@ public:
 
   // allow taking ownership of another matrix
   Matrix(Matrix &&rhs) noexcept
-      : rows_(std::exchange(rhs.rows_, 0)),
-        cols_(std::exchange(rhs.cols_, 0)),
+      : rows_(std::exchange(rhs.rows_, 0)), cols_(std::exchange(rhs.cols_, 0)),
         values(std::move(rhs.values)) {}
 
   Matrix &operator=(Matrix &&rhs) noexcept {
@@ -94,10 +91,10 @@ public:
     // minimum is rows=1, cols=1 for a scalar
     assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
     if (values.size() != rows_ * cols_) {
-        std::cerr << "Matrix dimension mismatch: got " << values.size()
-                  << " elements, expected " << rows_ << "x" << cols_
-                  << " (" << rows_ * cols_ << ")\n";
-        assert(false);
+      std::cerr << "Matrix dimension mismatch: got " << values.size()
+                << " elements, expected " << rows_ << "x" << cols_ << " ("
+                << rows_ * cols_ << ")\n";
+      assert(false);
     }
   }
 
@@ -106,8 +103,18 @@ public:
     return Matrix(Shape(rows_, cols_), std::vector<T>(values));
   }
 
+  void copy_from(const Matrix<T> &src) {
+    if (!has_same_shape(*this, src)) {
+      throw std::invalid_argument(std::format(
+          "Matrix::copy_from: shape mismatch, expected {}x{}, got {}x{}", rows_,
+          cols_, src.rows_, src.cols_));
+    }
+    std::ranges::copy(src.values, values.begin());
+  }
+
   explicit Matrix(Shape shape, T init_value = T{})
-      : rows_(shape.rows), cols_(shape.cols), values(rows_ * cols_, init_value) {
+      : rows_(shape.rows), cols_(shape.cols),
+        values(rows_ * cols_, init_value) {
     assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
   }
 
@@ -271,8 +278,7 @@ public:
   void print_cols() const { mat.print_rows(); }
   void print_rows() const { mat.print_cols(); }
 
-  const T &operator()(std::int64_t row_index,
-                      std::int64_t column_index) const {
+  const T &operator()(std::int64_t row_index, std::int64_t column_index) const {
     check_bounds(MatIndex{.row = row_index, .col = column_index},
                  Shape{.rows = rows(), .cols = cols()});
     return mat(column_index, row_index);
@@ -287,11 +293,13 @@ static_assert(MatrixLike<TransposedView<std::uint8_t>>);
 
 // ABSTRACT MATRIX OP
 
-template <class Act = activations::Identity, MatrixLike X, MatrixLike W, MatrixLike B, Numeric T>
-  requires std::convertible_to<T, typename X::value_type>
-  && std::convertible_to<T, typename W::value_type>
-void mat_mul(Matrix<T> &z, const X &x, const W &w,
-             const B *bias = nullptr) {
+template <class Act = activations::Identity, MatrixLike X, MatrixLike W,
+          Numeric T, MatrixLike B = Matrix<T>>
+  requires activations::ActivationFunc<Act, T> &&
+           std::convertible_to<T, typename X::value_type> &&
+           std::convertible_to<T, typename W::value_type> &&
+           std::convertible_to<typename B::value_type, T>
+void mat_mul(Matrix<T> &z, const X &x, const W &w, const B *bias = nullptr) {
 
   if (!can_mat_mul(x, w)) {
     throw std::invalid_argument(std::format(
@@ -299,14 +307,16 @@ void mat_mul(Matrix<T> &z, const X &x, const W &w,
         x.rows(), x.cols(), w.rows(), w.cols()));
   }
   if (z.rows() != x.rows() || z.cols() != w.cols()) {
-    throw std::invalid_argument(std::format(
-        "mat_mul: output shape mismatch, expected {}x{} for ({}x{})*({}x{}), got {}x{}",
-        x.rows(), w.cols(), x.rows(), x.cols(), w.rows(), w.cols(), z.rows(), z.cols()));
+    throw std::invalid_argument(
+        std::format("mat_mul: output shape mismatch, expected {}x{} for "
+                    "({}x{})*({}x{}), got {}x{}",
+                    x.rows(), w.cols(), x.rows(), x.cols(), w.rows(), w.cols(),
+                    z.rows(), z.cols()));
   }
   if (bias && (bias->rows() != 1 || bias->cols() != w.cols())) {
-    throw std::invalid_argument(std::format(
-        "mat_mul: bias shape mismatch, expected 1x{}, got {}x{}",
-        w.cols(), bias->rows(), bias->cols()));
+    throw std::invalid_argument(
+        std::format("mat_mul: bias shape mismatch, expected 1x{}, got {}x{}",
+                    w.cols(), bias->rows(), bias->cols()));
   }
 
   for (auto [i, row] : x.iter_rows() | std::views::enumerate) {
@@ -322,7 +332,6 @@ void mat_mul(Matrix<T> &z, const X &x, const W &w,
   }
 }
 
-
 template <Numeric R, MatrixLike A, MatrixLike B, class Op>
   requires std::convertible_to<typename B::value_type,
                                typename A::value_type> &&
@@ -332,16 +341,16 @@ template <Numeric R, MatrixLike A, MatrixLike B, class Op>
                std::invoke_result_t<Op &, typename A::value_type,
                                     typename B::value_type>,
                R>
-void zip_with(Matrix<R> &out, const A &a, const B &b, Op op) {
+void zip_with_and_mut(Matrix<R> &out, const A &a, const B &b, Op op) {
   if (!has_same_shape(a, b)) {
-    throw std::invalid_argument(std::format(
-        "zip_with: input shape mismatch, a is {}x{} and b is {}x{}",
-        a.rows(), a.cols(), b.rows(), b.cols()));
+    throw std::invalid_argument(
+        std::format("zip_with: input shape mismatch, a is {}x{} and b is {}x{}",
+                    a.rows(), a.cols(), b.rows(), b.cols()));
   }
   if (!has_same_shape(out, a)) {
     throw std::invalid_argument(std::format(
-        "zip_with: output shape mismatch, expected {}x{}, got {}x{}",
-        a.rows(), a.cols(), out.rows(), out.cols()));
+        "zip_with: output shape mismatch, expected {}x{}, got {}x{}", a.rows(),
+        a.cols(), out.rows(), out.cols()));
   }
 
   for (auto [dst, lhs, rhs] :
@@ -351,8 +360,6 @@ void zip_with(Matrix<R> &out, const A &a, const B &b, Op op) {
     dst = static_cast<R>(op(lhs, rhs));
   }
 }
-
-
 
 #endif
 /*

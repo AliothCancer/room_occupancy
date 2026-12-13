@@ -86,14 +86,10 @@ public:
 
   void update(double lr = Layer<T>::learning_rate) override {
     const T step = static_cast<T>(lr);
-    for (std::uint64_t i = 0; i < weights_.rows(); ++i) {
-      for (std::uint64_t j = 0; j < weights_.cols(); ++j) {
-        weights_(i, j) -= step * grad_weights_(i, j);
-      }
-    }
-    for (std::uint64_t j = 0; j < bias_.cols(); ++j) {
-      bias_(0, j) -= step * grad_bias_(0, j);
-    }
+    zip_with_and_mut(weights_, weights_, grad_weights_,
+             [step](const T &w, const T &gw) { return w - (step * gw); });
+    zip_with_and_mut(bias_, bias_, grad_bias_,
+             [step](const T &b, const T &gb) { return b - (step * gb); });
   }
 
   [[nodiscard]] Shape input_shape() const noexcept override {
@@ -124,36 +120,26 @@ public:
         grad_input_(shape, T{}) {}
 
   const Matrix<T> &forward(const Matrix<T> &input) override {
-    if (!has_same_shape(input, output_)) {
+    try {
+      input_cache_.copy_from(input);
+      output_.copy_from(input);
+      output_.apply_mut([](const T &x) { return Act::forward(x); });
+      return output_;
+    } catch (const std::exception &e) {
       throw std::invalid_argument(std::format(
-          "ActivationLayer '{}' forward failed: expected {}x{}, got {}x{}",
-          this->name(), output_.rows(), output_.cols(), input.rows(), input.cols()));
+          "ActivationLayer '{}' forward failed: {}", this->name(), e.what()));
     }
-    input_cache_.copy_from(input);
-
-    for (auto [in_row, out_row] :
-         std::views::zip(input.iter_rows(), output_.iter_rows_mut())) {
-      for (std::uint64_t j = 0; j < input.cols(); ++j) {
-        out_row[j] = Act::forward(in_row[j]);
-      }
-    }
-    return output_;
   }
 
   const Matrix<T> &backward(const Matrix<T> &grad_output) override {
-    if (!has_same_shape(grad_output, output_)) {
+    try {
+      zip_with_and_mut(grad_input_, grad_output, input_cache_,
+               [](const T &gout, const T &in) { return gout * Act::backward(in); });
+      return grad_input_;
+    } catch (const std::exception &e) {
       throw std::invalid_argument(std::format(
-          "ActivationLayer '{}' backward failed: expected {}x{}, got {}x{}",
-          this->name(), output_.rows(), output_.cols(), grad_output.rows(), grad_output.cols()));
+          "ActivationLayer '{}' backward failed: {}", this->name(), e.what()));
     }
-    for (auto [in_row, gout_row, gin_row] :
-         std::views::zip(input_cache_.iter_rows(), grad_output.iter_rows(),
-                         grad_input_.iter_rows_mut())) {
-      for (std::uint64_t j = 0; j < grad_output.cols(); ++j) {
-        gin_row[j] = gout_row[j] * Act::backward(in_row[j]);
-      }
-    }
-    return grad_input_;
   }
 
   void update(double /*lr*/ = Layer<T>::learning_rate) override {}
