@@ -32,15 +32,15 @@ int main() {
   // m.print_cols();
 
   constexpr std::uint64_t batch_size = 32;
-
-  Sequential<double> net(
+  const uint64_t RANDOM_SEED =42;
+  Sequential<double, RANDOM_SEED> net(
       std::make_unique<DenseLayer<double>>("Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
       std::make_unique<ReLULayer>("Relu1",Shape{.rows = batch_size, .cols = 8}),
       std::make_unique<DenseLayer<double>>("Dense2",Shape{.rows = batch_size, .cols = 8}, 2),
       std::make_unique<SigmoidLayer>("Sigmoid", Shape{.rows= batch_size, .cols=2})
   );
 
-  const Matrix<double>& logits = net.forward(Matrix<double>(Shape(32,16), 2.0));
+  const Matrix<double>& logits = net.forward(Matrix<double>(Shape(32,16), 1.45));
 
   logits.print_rows();
   return 0;

@@ -5,11 +5,13 @@
 #include "local_utils.hpp"
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <format>
 #include <functional>
 #include <iostream>
+#include <random>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -116,6 +118,22 @@ public:
       : rows_(shape.rows), cols_(shape.cols),
         values(rows_ * cols_, init_value) {
     assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
+  }
+
+
+  // Xavier/Glorot uniform initialization U(-a, a) with a = sqrt(6 / (rows + cols))
+  template <std::uniform_random_bit_generator Gen>
+    requires std::floating_point<T>
+  Matrix(Shape shape, Gen &rng)
+      : rows_(shape.rows), cols_(shape.cols) {
+    assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
+    const T limit = std::sqrt(T{6} / static_cast<T>(rows_ + cols_));
+    const std::uint64_t total = rows_ * cols_;
+    values.reserve(total);
+    std::uniform_real_distribution<T> dist(-limit, limit);
+    for (std::uint64_t i = 0; i < total; ++i) {
+      values.push_back(dist(rng));
+    }
   }
 
   // necessary cstyle arrays to deduce array size from usage
@@ -362,17 +380,3 @@ void zip_with_and_mut(Matrix<R> &out, const A &a, const B &b, Op op) {
 }
 
 #endif
-/*
-- 1 2 3
-- 4 5 6
--                0 1 2 3 4 5
-- Row major:    [1,2,3,4,5,6]
-- Column major: [1,4,2,5,3,6]
- *
-- ROWS = 2
-- COLS = 3
- *
-- values.get(col=2, row=0)
-- row * COLS + col
- *
- */
