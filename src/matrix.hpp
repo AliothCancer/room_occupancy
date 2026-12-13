@@ -46,8 +46,17 @@ concept MatrixLike = requires(const M &m, std::int64_t i) {
   { m(i, i) } -> std::convertible_to<typename M::value_type>;
 };
 
+enum class ViewLayout : std::uint8_t {
+  Normal,
+  Transposed,
+};
+
 template <Numeric T> class Matrix;
-template <Numeric T> class TransposedView;
+
+template <Numeric T, ViewLayout Layout = ViewLayout::Normal> class MatrixView;
+
+template <Numeric T>
+using TransposedView = MatrixView<T, ViewLayout::Transposed>;
 
 // Runtime and comptime (if possible) shape compatibility checks
 template <MatrixLike A, MatrixLike B>
@@ -90,13 +99,14 @@ public:
 
   Matrix(Shape shape, std::vector<T> values_)
       : rows_(shape.rows), cols_(shape.cols), values(std::move(values_)) {
-    // minimum is rows=1, cols=1 for a scalar
-    assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
+    if (rows_ == 0 || cols_ == 0) {
+      throw std::invalid_argument(std::format(
+          "Matrix: dimensions must be non-zero, got {}x{}", rows_, cols_));
+    }
     if (values.size() != rows_ * cols_) {
-      std::cerr << "Matrix dimension mismatch: got " << values.size()
-                << " elements, expected " << rows_ << "x" << cols_ << " ("
-                << rows_ * cols_ << ")\n";
-      assert(false);
+      throw std::invalid_argument(std::format(
+          "Matrix: dimension mismatch, got {} elements, expected {}x{} ({})",
+          values.size(), rows_, cols_, rows_ * cols_));
     }
   }
 
@@ -120,12 +130,11 @@ public:
     assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
   }
 
-
-  // Xavier/Glorot uniform initialization U(-a, a) with a = sqrt(6 / (rows + cols))
+  // Xavier/Glorot uniform initialization U(-a, a) with a = sqrt(6 / (rows +
+  // cols))
   template <std::uniform_random_bit_generator Gen>
     requires std::floating_point<T>
-  Matrix(Shape shape, Gen &rng)
-      : rows_(shape.rows), cols_(shape.cols) {
+  Matrix(Shape shape, Gen &rng) : rows_(shape.rows), cols_(shape.cols) {
     assert(rows_ > 0 && cols_ > 0 && "Dimensions must be non-zero");
     const T limit = std::sqrt(T{6} / static_cast<T>(rows_ + cols_));
     const std::uint64_t total = rows_ * cols_;
@@ -166,9 +175,14 @@ public:
                          std::ranges::to<std::vector<T>>());
   }
 
-  [[nodiscard]] TransposedView<T> transposed_view() const
+  [[nodiscard]] MatrixView<T, ViewLayout::Normal> view() const
       [[clang::lifetimebound]] {
-    return TransposedView<T>(*this);
+    return MatrixView<T, ViewLayout::Normal>(*this);
+  }
+
+  [[nodiscard]] MatrixView<T, ViewLayout::Transposed> transposed_view() const
+      [[clang::lifetimebound]] {
+    return MatrixView<T, ViewLayout::Transposed>(*this);
   }
 
   void print_rows() const {
@@ -269,43 +283,106 @@ public:
   }
 };
 
-template <Numeric T> class TransposedView {
+template <Numeric T, ViewLayout Layout> class MatrixView {
   const Matrix<T> &mat;
 
 public:
-  TransposedView(const TransposedView &) = default;
-  TransposedView &operator=(const TransposedView &) = delete;
-
   using value_type = T;
 
-  explicit TransposedView(const Matrix<T> &m [[clang::lifetimebound]])
-      : mat(m) {}
+  MatrixView(const MatrixView &) = default;
+  MatrixView &operator=(const MatrixView &) = delete;
 
-  [[nodiscard]] std::uint64_t rows() const noexcept { return mat.cols(); }
-  [[nodiscard]] std::uint64_t cols() const noexcept { return mat.rows(); }
+  explicit MatrixView(const Matrix<T> &m [[clang::lifetimebound]]) : mat(m) {}
 
-  [[nodiscard]] auto iter_cols() const { return mat.iter_rows(); }
-  [[nodiscard]] auto iter_rows() const { return mat.iter_cols(); }
+  [[nodiscard]] std::uint64_t rows() const noexcept {
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat.rows();
+    } else {
+      return mat.cols();
+    }
+  }
+
+  [[nodiscard]] std::uint64_t cols() const noexcept {
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat.cols();
+    } else {
+      return mat.rows();
+    }
+  }
+
+  [[nodiscard]] auto iter_rows() const {
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat.iter_rows();
+    } else {
+      return mat.iter_cols();
+    }
+  }
+
+  [[nodiscard]] auto iter_cols() const {
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat.iter_cols();
+    } else {
+      return mat.iter_rows();
+    }
+  }
+
   [[nodiscard]] auto iter_row(std::int64_t row_index) const {
-    return mat.iter_col(row_index);
-  }
-  [[nodiscard]] auto iter_col(std::int64_t column_index) const {
-    return mat.iter_row(column_index);
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat.iter_row(row_index);
+    } else {
+      return mat.iter_col(row_index);
+    }
   }
 
-  void print_cols() const { mat.print_rows(); }
-  void print_rows() const { mat.print_cols(); }
+  [[nodiscard]] auto iter_col(std::int64_t column_index) const {
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat.iter_col(column_index);
+    } else {
+      return mat.iter_row(column_index);
+    }
+  }
+
+  void print_rows() const {
+    if constexpr (Layout == ViewLayout::Normal) {
+      mat.print_rows();
+    } else {
+      mat.print_cols();
+    }
+  }
+
+  void print_cols() const {
+    if constexpr (Layout == ViewLayout::Normal) {
+      mat.print_cols();
+    } else {
+      mat.print_rows();
+    }
+  }
+
+  [[nodiscard]] auto transposed_view() const noexcept {
+    constexpr ViewLayout Flipped = (Layout == ViewLayout::Normal)
+                                       ? ViewLayout::Transposed
+                                       : ViewLayout::Normal;
+    return MatrixView<T, Flipped>(mat);
+  }
 
   const T &operator()(std::int64_t row_index, std::int64_t column_index) const {
     check_bounds(MatIndex{.row = row_index, .col = column_index},
                  Shape{.rows = rows(), .cols = cols()});
-    return mat(column_index, row_index);
+    if constexpr (Layout == ViewLayout::Normal) {
+      return mat(row_index, column_index);
+    } else {
+      return mat(column_index, row_index);
+    }
   }
 };
 
 static_assert(MatrixLike<Matrix<double>>);
+static_assert(MatrixLike<MatrixView<double, ViewLayout::Normal>>);
+static_assert(MatrixLike<MatrixView<double, ViewLayout::Transposed>>);
 static_assert(MatrixLike<TransposedView<double>>);
 static_assert(MatrixLike<Matrix<std::uint8_t>>);
+static_assert(MatrixLike<MatrixView<std::uint8_t, ViewLayout::Normal>>);
+static_assert(MatrixLike<MatrixView<std::uint8_t, ViewLayout::Transposed>>);
 static_assert(MatrixLike<TransposedView<std::uint8_t>>);
 // static_assert(MatrixLike<TransposedView<std::string>>); // should fail
 
@@ -380,3 +457,17 @@ void zip_with_and_mut(Matrix<R> &out, const A &a, const B &b, Op op) {
 }
 
 #endif
+/*
+- 1 2 3
+- 4 5 6
+-                0 1 2 3 4 5
+- Row major:    [1,2,3,4,5,6]
+- Column major: [1,4,2,5,3,6]
+ *
+- ROWS = 2
+- COLS = 3
+ *
+- values.get(col=2, row=0)
+- row * COLS + col
+ *
+ */

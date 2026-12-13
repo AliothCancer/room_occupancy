@@ -110,7 +110,8 @@ public:
 //     };
   }
 
-  static bool headers_matches(std::vector<std::string> expected_headers, std::string&& raw_headers){
+  template<uint32_t LEN>
+  static bool headers_matches(std::array<std::string_view, LEN> expected_headers, std::string&& raw_headers){
       return std::ranges::equal(
           expected_headers,
           raw_headers | std::views::split(SEP) | std::views::transform([](auto&& raw_field){

@@ -34,12 +34,12 @@ template <std::uint64_t ROWS, std::uint64_t COLS> struct UciDataFrame {
   std::vector<std::string> columns;
 
   Matrix<double> data =
-      Matrix<double>(Shape(ROWS, COLS), std::vector<double>(0.0));
+      Matrix<double>(Shape(ROWS, COLS), std::vector<double>(ROWS * COLS, 0.0));
 
   std::vector<std::vector<std::string>> metadata_columns;
   std::vector<std::vector<std::vector<std::string>>> metadata;
 
-  UciDataFrame(std::string &&path) {
+  UciDataFrame(std::string &path) {
     // Explicit path should be substituted with an env variable
     std::ifstream csv_file(path);
 
@@ -47,8 +47,8 @@ template <std::uint64_t ROWS, std::uint64_t COLS> struct UciDataFrame {
     std::string line;
     std::getline(csv_file, line);
 
-    assert(UciDataCsvRecord::headers_matches(
-        {"Time", "Data"}, std::move(line))); // NOLINT(misc-static-assert)
+    assert(UciDataCsvRecord::headers_matches<19>(
+        CSV_HEADERS, std::move(line)));
 
     while (std::getline(csv_file, line)) {
       UciDataCsvRecord record(row_number, std::move(line));
