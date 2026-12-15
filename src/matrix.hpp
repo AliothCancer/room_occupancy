@@ -158,23 +158,6 @@ public:
   [[nodiscard]] std::uint64_t cols() const noexcept { return cols_; }
   [[nodiscard]] std::uint64_t rows() const noexcept { return rows_; }
 
-  /// L-value gets copied
-  [[nodiscard]] Matrix<T> transpose() const & {
-    return Matrix<T>(Shape(cols_, rows_),
-                     iter_cols() | std::views::join |
-                         std::ranges::to<std::vector<T>>());
-  }
-
-  /// R-value gets moved
-  [[nodiscard]] Matrix<T> transpose() && {
-    if (rows_ == 1 || cols_ == 1) {
-      return Matrix<T>(Shape(cols_, rows_), std::move(values));
-    }
-    return Matrix<T>(Shape(cols_, rows_),
-                     std::move(*this).iter_cols() | std::views::join |
-                         std::ranges::to<std::vector<T>>());
-  }
-
   [[nodiscard]] MatrixView<T, ViewLayout::Normal> view() const
       [[clang::lifetimebound]] {
     return MatrixView<T, ViewLayout::Normal>(*this);

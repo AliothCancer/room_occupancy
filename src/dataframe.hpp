@@ -60,8 +60,7 @@ template <std::uint64_t ROWS, std::uint64_t COLS> struct UciDataFrame {
       throw std::runtime_error(
           "csv header does not match the expected 19 columns");
     }
-    std::vector<std::string> columns =
-        CSV_HEADERS | std::ranges::to<std::vector<std::string>>();
+    std::vector<std::string> columns(CSV_HEADERS.begin(), CSV_HEADERS.end());
 
     // La riga 1 del file è l'header, quindi i dati partono dalla riga 2
     std::uint64_t row_number = 2;
