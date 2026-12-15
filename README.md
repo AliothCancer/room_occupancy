@@ -5,7 +5,6 @@ A C++23 neural network library and room-occupancy detection project built from s
 ## Table of Contents
 
 - [Disclaimer](#disclaimer)
-- [Repository Structure](#repository-structure)
 - [Prerequisites](#prerequisites)
 - [Build and Run](#build-and-run)
   - [1. Compile (Debug & Release)](#1-compile-debug--release)
@@ -23,33 +22,6 @@ A C++23 neural network library and room-occupancy detection project built from s
 ## Disclaimer
 
 This project is not complete, as development was concluded at an intermediate milestone. Nevertheless, you can build and run a working end-to-end demo of the progress achieved so far, which performs strict CSV deserialization and validation of the dataset followed by neural network training without feature normalization or stochastic batching.
-
-## Repository Structure
-
-```text
-.
-├── CMakeLists.txt
-├── AI_USAGE.md
-├── README.md
-├── compile
-├── compile_release
-├── run
-├── run_release
-├── run_test
-├── src/
-│   ├── main.cpp
-│   ├── activations.hpp
-│   ├── csv_deserialization.hpp
-│   ├── dataframe.hpp
-│   ├── layer.hpp
-│   ├── local_utils.hpp
-│   ├── loss.hpp
-│   ├── matrix.hpp
-│   └── sequential.hpp
-└── tests/
-    └── library_test.cpp
-
-```
 
 ## Prerequisites
 
@@ -198,7 +170,7 @@ for (std::uint64_t epoch = 0; epoch < epochs; ++epoch) {
 
 ## Current Project Status
 
-* **Completed (Included in Demo):**
+### **Completed (Included in Demo):**
 * Generic `Matrix<T>`, layout-parameterized `MatrixView<T, Layout>` / `TransposedView<T>`, `Numeric` and `MatrixLike` concepts, and in-place matrix operations compatible with `libstdc++ >= 13`.
 * Polymorphic `Layer<T>` hierarchy, `DenseLayer<T>`, `ActivationLayer<Act, T>`, variadic `Sequential<T, RANDOM_SEED>`, and numerically stable `SoftmaxCrossEntropy<T>`.
 * CSV deserializer (`UciDataCsvRecord`, `UciDataFrame`) with strict `std::from_chars` validation and batch packing.
@@ -206,7 +178,7 @@ for (std::uint64_t epoch = 0; epoch < epochs; ++epoch) {
 * Architectural and exception-handling unit tests in `tests/library_test.cpp`.
 
 
-* **Not Included in Current Snapshot:**
+### **Not Included in Current Snapshot:**
 * Deterministic stratified 70/15/15 train/validation/test split, stochastic mini-batch shuffling, and training-only `Standardizer` for features `0..13` (required to prevent feature-scale saturation / dying ReLUs on raw sensor magnitudes).
 * CLI flag parsing (`--data`, `--learning-rate`, `--epochs`, `--seed`), finite-difference gradient check tests, `pybind11` Python bindings, and PyTorch forward comparison.
 
