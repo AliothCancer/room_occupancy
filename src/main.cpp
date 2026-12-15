@@ -5,7 +5,6 @@
 #include "layer.hpp"
 #include "local_utils.hpp"
 #include "loss.hpp"
-#include "matrix.hpp"
 #include "sequential.hpp"
 
 #include <cstdint>
@@ -85,7 +84,7 @@ int main() {
         ++num_batches;
       }
 
-      if (epoch % 499 == 0 || epoch == epochs - 1) {
+      if (epoch % 100 == 0 || epoch == epochs - 1) {
         std::cout << "Epoch " << epoch
                   << " | loss: " << (epoch_loss / static_cast<double>(num_batches))
                   << '\n';

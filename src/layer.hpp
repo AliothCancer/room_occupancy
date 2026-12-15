@@ -11,7 +11,6 @@
 #include <format>
 #include <functional>
 #include <random>
-#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -76,7 +75,7 @@ public:
 
   const Matrix<T> &backward(const Matrix<T> &grad_output) override {
     try {
-      if (!input_cache_) {
+      if (input_cache_ == nullptr) {
         throw std::logic_error("backward called before forward");
       }
 
@@ -149,7 +148,7 @@ public:
 
   const Matrix<T> &backward(const Matrix<T> &grad_output) override {
     try {
-      if (!input_cache_) {
+      if (input_cache_ == nullptr) {
         throw std::logic_error("backward called before forward");
       }
       zip_with_and_mut(grad_input_, grad_output, *input_cache_,
