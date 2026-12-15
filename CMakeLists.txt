@@ -28,7 +28,7 @@ endif()
 
 # In Release (-DNDEBUG) gli assert sono disattivati: compila i test solo in dev
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
-  add_executable(verify_tests tests/verify_architecture.cpp)
+  add_executable(verify_tests tests/library_test.cpp)
   target_include_directories(verify_tests PRIVATE src)
   if(MSVC)
     target_compile_options(verify_tests PRIVATE /W4 /WX)

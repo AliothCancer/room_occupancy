@@ -85,7 +85,7 @@ int main() {
         ++num_batches;
       }
 
-      if (epoch % 1 == 0 || epoch == epochs - 1) {
+      if (epoch % 499 == 0 || epoch == epochs - 1) {
         std::cout << "Epoch " << epoch
                   << " | loss: " << (epoch_loss / static_cast<double>(num_batches))
                   << '\n';
