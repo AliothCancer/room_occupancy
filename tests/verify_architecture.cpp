@@ -4,10 +4,8 @@
 #include "matrix.hpp"
 #include "sequential.hpp"
 
-#include <array>
 #include <cassert>
 #include <cmath>
-#include <cstdint>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -127,7 +125,7 @@ void test_stable_softmax() {
 
   SoftmaxCrossEntropy<double> criterion(1, 2);
   Matrix<double> logits(Shape{.rows = 1, .cols = 2}, {1000.0, 1001.0});
-  const std::array<std::uint64_t, 1> labels{1};
+  const Matrix<double> labels(Shape{.rows=1,.cols=2},{1., 0.});
 
   const double loss = criterion.forward_and_grad(logits, labels);
   const auto &probs = criterion.probabilities();

@@ -4,15 +4,18 @@
 #include "dataframe.hpp"
 #include "layer.hpp"
 #include "local_utils.hpp"
+#include "loss.hpp"
 #include "matrix.hpp"
 #include "sequential.hpp"
 
 #include <cstdint>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <iostream>
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -47,32 +50,51 @@
 }
 
 int main() {
-  const std::uint64_t ROWS = 10129;
-  const std::uint64_t COLS = 16;
-  std::string dataset_path;
   try {
-    dataset_path = get_dataset_path();
-  } catch (std::runtime_error &e) {
-    std::cout << e.what() << '\n';
+    constexpr std::uint64_t ROWS = 10129;
+    constexpr std::uint64_t COLS = 16;
+    constexpr std::uint64_t batch_size = 32;
+    constexpr std::uint64_t epochs = 500;
+    constexpr double learning_rate = 0.05;
+    constexpr std::uint32_t RANDOM_SEED = 42;
+
+    std::string dataset_path = get_dataset_path();
+    UciDataFrame<ROWS, COLS> df(dataset_path, batch_size);
+
+    // Architecture 16 -> 8 (ReLU) -> 2 (raw logits, no Sigmoid)
+    Sequential<double, RANDOM_SEED> net(
+        std::make_unique<DenseLayer<double>>(
+            "Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
+        std::make_unique<ReLULayer>(
+            "Relu1", Shape{.rows = batch_size, .cols = 8}),
+        std::make_unique<DenseLayer<double>>(
+            "Dense2", Shape{.rows = batch_size, .cols = 8}, 2));
+
+    SoftmaxCrossEntropy<double> cost(batch_size, 2);
+
+    for (std::uint64_t epoch = 0; epoch < epochs; ++epoch) {
+      double epoch_loss = 0.0;
+      std::uint64_t num_batches = 0;
+
+      for (const auto &[feat_batch, output_batch] :
+           std::views::zip(df.batches_of_features, df.batches_of_output)) {
+        const auto &logits = net.forward(feat_batch);
+        epoch_loss += cost.forward_and_grad(logits, output_batch);
+        net.backward(cost.grad_logits());
+        net.update(learning_rate);
+        ++num_batches;
+      }
+
+      if (epoch % 1 == 0 || epoch == epochs - 1) {
+        std::cout << "Epoch " << epoch
+                  << " | loss: " << (epoch_loss / static_cast<double>(num_batches))
+                  << '\n';
+      }
+    }
+
+    return 0;
+  } catch (const std::exception &e) {
+    std::cerr << "Error: " << e.what() << '\n';
     return 1;
   }
-  UciDataFrame<ROWS, COLS> df(dataset_path);
-
-  constexpr std::uint64_t batch_size = 32;
-  const uint64_t RANDOM_SEED = 42;
-  Sequential<double, RANDOM_SEED> net(
-      std::make_unique<DenseLayer<double>>(
-          "Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
-      std::make_unique<ReLULayer>("Relu1",
-                                  Shape{.rows = batch_size, .cols = 8}),
-      std::make_unique<DenseLayer<double>>(
-          "Dense2", Shape{.rows = batch_size, .cols = 8}, 2),
-      std::make_unique<SigmoidLayer>("Sigmoid",
-                                     Shape{.rows = batch_size, .cols = 2}));
-
-  const Matrix<double> &logits =
-      net.forward(Matrix<double>(Shape(32, 16), 1.45));
-
-  logits.print_rows();
-  return 0;
 }

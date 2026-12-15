@@ -14,8 +14,8 @@
 #include <utility>
 #include <vector>
 
-template <Numeric T = double, uint64_t RANDOM_SEED = 42> class Sequential {
-    std::mt19937 rng_{RANDOM_SEED};
+template <Numeric T = double, std::uint64_t RANDOM_SEED = 42> class Sequential {
+  std::mt19937 rng_{static_cast<std::mt19937::result_type>(RANDOM_SEED)};
   std::vector<std::unique_ptr<Layer<T>>> layers_;
 
 public:
@@ -63,6 +63,12 @@ public:
       current_grad = &layer->backward(*current_grad);
     }
     return *current_grad;
+  }
+
+  void update(double lr = Layer<T>::learning_rate) {
+    for (auto &layer : layers_) {
+      layer->update(lr);
+    }
   }
 
   [[nodiscard]] const Matrix<T> &output() const {
