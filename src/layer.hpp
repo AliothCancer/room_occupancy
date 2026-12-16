@@ -115,11 +115,11 @@ public:
   }
 
   [[nodiscard]] Matrix<T> &weights() noexcept { return weights_; }
-  [[nodiscard]] const Matrix<T> &weights() const noexcept { return weights_; }
+  [[nodiscard]] MatrixView<T> weights() const noexcept { return weights_; }
   [[nodiscard]] Matrix<T> &bias() noexcept { return bias_; }
-  [[nodiscard]] const Matrix<T> &bias() const noexcept { return bias_; }
-  [[nodiscard]] const Matrix<T> &grad_weights() const noexcept { return grad_weights_; }
-  [[nodiscard]] const Matrix<T> &grad_bias() const noexcept { return grad_bias_; }
+  [[nodiscard]] MatrixView<T> bias() const noexcept { return bias_; }
+  [[nodiscard]] MatrixView<T> grad_weights() const noexcept { return grad_weights_; }
+  [[nodiscard]] MatrixView<T> grad_bias() const noexcept { return grad_bias_; }
 };
 
 template <class Act, Numeric T = double>
@@ -136,10 +136,12 @@ public:
 
   const Matrix<T> &forward(const Matrix<T> &input) override {
     try {
-      output_.copy_from(input);
-      output_.apply_mut([](const T &x) { return Act::forward(x); });
+      zip_with_and_mut(output_, input, input, [](const T &x, const T & /*_*/){
+          return Act::forward(x);
+      });
       input_cache_ = &input;
       return output_;
+
     } catch (const std::exception &e) {
       throw std::invalid_argument(std::format(
           "ActivationLayer '{}' forward failed: {}", this->name(), e.what()));

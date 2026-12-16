@@ -10,7 +10,7 @@ A C++23 neural network library and room-occupancy detection project built from s
   - [1. Compile (Debug & Release)](#1-compile-debug--release)
   - [2. Run Tests](#2-run-tests)
   - [3. Run the Application (Debug & Release)](#3-run-the-application-debug--release)
-- [Library Overview](#library-overview)
+- [Main design decision](#main-design-decision)
   - [1. Generic Matrix & Layout-Parameterized Views (`src/matrix.hpp`)](#1-generic-matrix--layout-parameterized-views-srcmatrixhpp)
   - [2. CSV Deserializer & Dataset Loading (`src/csv_deserialization.hpp`, `src/dataframe.hpp`)](#2-csv-deserializer--dataset-loading-srccsv_deserializationhpp-srcdataframehpp)
   - [3. Linear Algebra & Neural Network (`src/layer.hpp`, `src/sequential.hpp`, `src/loss.hpp`)](#3-linear-algebra--neural-network-srclayerhpp-srcsequentialhpp-srclosshpp)
@@ -84,87 +84,28 @@ export DATASET_PATH=/path/to/Occupancy_Estimation.csv
 
 ---
 
-## Library Overview
+## Main design decisions
+
+### Numeric concept
+A concept for constraining T inside `Matrix<T>`, so that `Matrix<std::string>` cannot compile.
 
 ### 1. Generic Matrix & Layout-Parameterized Views (`src/matrix.hpp`)
+Main decisions:
+1. **Views instead of copies**: All the matrices needed for forward and backward are owned by the layer, the propagation is made through either `const Matrix<T>&` or some `MatrixView` forwarded to the next/previous layer as method argument.
+2. **Explicit borrowing for matrices**: Separated type for owned `Matrix<T>` and borrowed matrix `MatrixView<T, Layout>` (`Layout` is an enum called `LayoutView` with `Normal` and `Transposed` variants) through methods: `Matrix::view()` and `Matrix::transposed_view()`.
+3. **No implicit copy**: `Matrix` has its copy and copy assign deleted, making implicit copies impossible, the only method providing the copy is `clone()` which is implemented just for showing the possible way, the actual neural net instance `Sequential` do not make use at all.
+4. **Views are just wrappers**: `MatrixView<T, Layout>` is just a wrapper for `const Matrix<T> &` and based on comptime constexpr evaluation of `Layout` template parameter rewire the the columns and rows iterator method, which are 
+5. **Unified interface for the different types of matrix through a concept** `MatrixLike`: the concept only exposes non mutable methods
 
-```cpp
-// Instantiate owning Matrix<T> across different Numeric types (avoiding duplication thanks to template parameters)
-Matrix<double> X(Shape{.rows = 2, .cols = 3}, {1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
-Matrix<double> W(Shape{.rows = 2, .cols = 3}, {0.5, 1.0, -1.0, 2.0, 0.0, 1.0});
-Matrix<std::uint8_t> masks(Shape{.rows = 2, .cols = 3},
-                           std::vector<std::uint8_t>{1, 0, 1, 0, 1, 1});
+### 2. Neural Net instance
+1. **Layer sequence is specified through variadic arguments initialization**
+2. **Propagation through references**: each layer get a reference of the output/input buffer from the adjacent layers which are behind the unique pointer 
 
-// Borrowed non-owning views parameterized by ViewLayout (avoiding duplication across Normal/Transposed layouts)
-MatrixView<double, ViewLayout::Normal> X_view = X.view();
-TransposedView<double> W_T = W.transposed_view(); // alias for MatrixView<double, ViewLayout::Transposed>
 
-// mat_mul works seamlessly across owned Matrix and borrowed MatrixView types via the MatrixLike concept
-Matrix<double> out(Shape{.rows = 2, .cols = 2}, 0.0);
-mat_mul(out, X_view, W_T);
+### 3. Csv loading/parsing/deserialization
+1. **Separated class for the record parsing,validation and error accumulation** `UciDataCsvRecord`: implemented using `ifstream`
+2. **Data as batch (vector) of** `Matrix<T>`: Actually this choice is not optimal since the record should be randomized and batched, but for the milestone I chose to do directly the batching and setting the data as a `vector<Matrix<T>>`. (I would have opted for an `array<vector<double>>`.) 
 
-```
-
-### 2. CSV Deserializer & Dataset Loading (`src/csv_deserialization.hpp`, `src/dataframe.hpp`)
-
-```cpp
-constexpr std::uint64_t ROWS = 10129;
-constexpr std::uint64_t COLS = 16;
-constexpr std::uint64_t batch_size = 32;
-
-// Validates DATASET_PATH, enforces the 19-column UCI schema via std::from_chars, and packs batches
-std::string dataset_path = get_dataset_path();
-UciDataFrame<ROWS, COLS> df(std::move(dataset_path), batch_size);
-
-```
-
-### 3. Linear Algebra & Neural Network (`src/layer.hpp`, `src/sequential.hpp`, `src/loss.hpp`)
-
-#### Network & Loss Initialization
-
-```cpp
-constexpr std::uint64_t epochs = 500;
-constexpr double learning_rate = 0.05;
-constexpr std::uint32_t RANDOM_SEED = 42;
-
-// Validates adjacent layer shapes once at construction and initializes Dense weights with Xavier uniform
-Sequential<double, RANDOM_SEED> net(
-    std::make_unique<DenseLayer<double>>(
-        "Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
-    std::make_unique<ReLULayer>(
-        "Relu1", Shape{.rows = batch_size, .cols = 8}),
-    std::make_unique<DenseLayer<double>>(
-        "Dense2", Shape{.rows = batch_size, .cols = 8}, 2));
-
-// Fuses max-shifted stable softmax with cross-entropy gradient (P - Y) / B
-SoftmaxCrossEntropy<double> cost(batch_size, 2);
-
-```
-
-#### Training Loop
-
-```cpp
-for (std::uint64_t epoch = 0; epoch < epochs; ++epoch) {
-  double epoch_loss = 0.0;
-  std::uint64_t num_batches = 0;
-
-  for (const auto &[feat_batch, output_batch] :
-       std::views::zip(df.batches_of_features, df.batches_of_output)) {
-    const auto &logits = net.forward(feat_batch);
-    epoch_loss += cost.forward_and_grad(logits, output_batch);
-    net.backward(cost.grad_logits()); // traverses layers in reverse via std::views::reverse
-    net.update(learning_rate);
-    ++num_batches;
-  }
-
-  if (epoch % 50 == 0 || epoch == epochs - 1) {
-    std::cout << "Epoch " << epoch
-              << " | loss: " << (epoch_loss / static_cast<double>(num_batches))
-              << '\n';
-  }
-}
-
-```
 
 ---
 
@@ -190,5 +131,3 @@ for (std::uint64_t epoch = 0; epoch < epochs; ++epoch) {
 
 * **Dataset:** [Room Occupancy Estimation](https://archive.ics.uci.edu/dataset/864/room+occupancy+estimation) (UCI Machine Learning Repository), Adarsh Pal Singh and Sachin Chaudhari, DOI: [10.24432/C5P605](https://doi.org/10.24432/C5P605), licensed under **CC BY 4.0**.
 * **Limitations:** Sensor observations are sampled approximately every 30 seconds, so adjacent rows are strongly temporally correlated; a random stratified split can therefore yield optimistic accuracy estimates compared to a strictly temporal split. Furthermore, four days of measurements in a single controlled room do not generalize to arbitrary building layouts or occupancy patterns.
-
-```

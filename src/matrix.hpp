@@ -115,6 +115,7 @@ public:
     return Matrix(Shape(rows_, cols_), std::vector<T>(values));
   }
 
+  // non alloc copy
   void copy_from(const Matrix<T> &src) {
     if (!has_same_shape(*this, src)) {
       throw std::invalid_argument(std::format(

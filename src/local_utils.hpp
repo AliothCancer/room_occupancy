@@ -1,10 +1,7 @@
 #ifndef RO_LOCAL_UTILS
 #define RO_LOCAL_UTILS
 
-#include <algorithm>
-#include <cctype>
 #include <cstdint>
-#include <string>
 #include <string_view>
 
 #include <format>
@@ -29,27 +26,6 @@ inline std::string_view trim_sv(std::string_view st_view) {
 
   // here plus 1 allow to select at least one NWspace
   return st_view.substr(first, last - first + 1);
-}
-
-// Trim from the start (in place)
-inline void ltrim(std::string &s) {
-  s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](unsigned char ch) {
-            return !std::isspace(ch);
-          }));
-}
-
-// Trim from the end (in place)
-inline void rtrim(std::string &s) {
-  s.erase(std::find_if(s.rbegin(), s.rend(),
-                       [](unsigned char ch) { return !std::isspace(ch); })
-              .base(),
-          s.end());
-}
-
-// Trim from both ends (in place)
-inline void trim(std::string &s) {
-  rtrim(s);
-  ltrim(s);
 }
 
 } // namespace str_utils

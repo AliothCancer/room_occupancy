@@ -3,3 +3,5 @@ build-release
 Occupancy_Estimation.csv
 .cache
 project_3_implementation_roadmap_files
+docs
+*.pdf

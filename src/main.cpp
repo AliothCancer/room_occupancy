@@ -1,6 +1,3 @@
-
-// #include "dataframe.hpp"
-
 #include "dataframe.hpp"
 #include "layer.hpp"
 #include "local_utils.hpp"
@@ -18,14 +15,9 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
-// #include <array>
-// #include <cstdint>
-// #include <iostream>
-// #include <ranges>
-// #include <utility>
-// #include <vector>
 
-[[nodiscard]] std::string get_dataset_path() { // NOLINT(misc-use-internal-linkage)
+[[nodiscard]] std::string
+get_dataset_path() { // NOLINT(misc-use-internal-linkage)
   const char *raw = std::getenv("DATASET_PATH");
   std::string path = (raw != nullptr) ? raw : "";
 
@@ -42,7 +34,7 @@
   }
   if (!std::filesystem::is_regular_file(fs_path, ec)) {
     throw std::runtime_error(
-        std::format("Dataset path is not a regular file: '{}'", path));
+        std::format("Dataset path is not a file: '{}'", path));
   }
 
   return path;
@@ -51,21 +43,20 @@
 int main() {
   try {
     constexpr std::uint64_t ROWS = 10129;
-    constexpr std::uint64_t COLS = 16;
     constexpr std::uint64_t batch_size = 32;
     constexpr std::uint64_t epochs = 500;
     constexpr double learning_rate = 0.05;
     constexpr std::uint32_t RANDOM_SEED = 42;
 
     std::string dataset_path = get_dataset_path();
-    UciDataFrame<ROWS, COLS> df(dataset_path, batch_size);
+    UciDataFrame<ROWS> df(dataset_path, batch_size);
 
     // Architecture 16 -> 8 (ReLU) -> 2 (raw logits, no Sigmoid)
     Sequential<double, RANDOM_SEED> net(
         std::make_unique<DenseLayer<double>>(
             "Dense1", Shape{.rows = batch_size, .cols = 16}, 8),
-        std::make_unique<ReLULayer>(
-            "Relu1", Shape{.rows = batch_size, .cols = 8}),
+        std::make_unique<ReLULayer>("Relu1",
+                                    Shape{.rows = batch_size, .cols = 8}),
         std::make_unique<DenseLayer<double>>(
             "Dense2", Shape{.rows = batch_size, .cols = 8}, 2));
 
@@ -85,9 +76,8 @@ int main() {
       }
 
       if (epoch % 100 == 0 || epoch == epochs - 1) {
-        std::cout << "Epoch " << epoch
-                  << " | loss: " << (epoch_loss / static_cast<double>(num_batches))
-                  << '\n';
+        std::cout << "Epoch " << epoch << " | loss: "
+                  << (epoch_loss / static_cast<double>(num_batches)) << '\n';
       }
     }
 

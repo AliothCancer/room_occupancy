@@ -25,6 +25,8 @@ public:
     requires(sizeof...(Layers) > 0 &&
              (std::derived_from<Layers, Layer<T>> && ...))
   explicit Sequential(std::unique_ptr<Layers>... layers) {
+
+    // initial check
     if ((!layers || ...)) {
       throw std::invalid_argument("Sequential: null layer pointer");
     }
