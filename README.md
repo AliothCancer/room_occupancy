@@ -89,14 +89,11 @@ export DATASET_PATH=/path/to/Occupancy_Estimation.csv
 
 ## Main design decisions
 
-### Numeric concept
+### `Numeric` concept
 
 A concept for constraining T inside `Matrix<T>`, so that `Matrix<std::string>` cannot compile.
 
 ### Generic Matrix & Layout-Parameterized Views (`src/matrix.hpp`)
-
-Main decisions:
-
 1. **Views instead of copies**: All the matrices needed for forward and backward are owned by the layer, the propagation is made through either `const Matrix<T>&` or some `MatrixView` forwarded to the next/previous layer as method argument.
 2. **Explicit borrowing for matrices**: Separated type for owned `Matrix<T>` and borrowed matrix `MatrixView<T, Layout>` (`Layout` is an enum called `LayoutView` with `Normal` and `Transposed` variants) through methods: `Matrix::view()` and `Matrix::transposed_view()`.
 3. **No implicit copy**: `Matrix` has its copy and copy assign deleted, making implicit copies impossible, the only method providing the copy is `clone()` which is implemented just for showing the possible way, the actual neural net instance `Sequential` do not make use at all.
