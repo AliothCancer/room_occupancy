@@ -110,7 +110,7 @@ Main decisions:
 ### Csv loading/parsing/deserialization
 
 1. **Separated class for the record parsing,validation and error accumulation** `UciDataCsvRecord`: implemented using `ifstream`
-2. **Data as batch (vector) of** `Matrix<T>`: Actually this choice is not optimal since the record should be randomized and batched, but for the milestone I chose to do directly the batching and setting the data as a `vector<Matrix<T>>`. (I would have opted for an `array<vector<double>>`.)
+2. **Data as batch (vector) of** `Matrix<T>`: Actually this choice is not optimal since the record should be randomized and batched, but for the milestone I chose to directly do the batching necessary for at least running the neural network forward and backward propagation, setting the data as a `vector<Matrix<T>>`. (I would have opted for an `array<vector<double>>`.)
 
 ---
 
