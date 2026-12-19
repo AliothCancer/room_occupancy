@@ -21,7 +21,7 @@ void test_matrix_exceptions() {
 
   // Small matrices (at most 6 elements)
   Matrix<double> A(Shape{.rows = 2, .cols = 3}, {1.0, 2.0, 3.0, 4.0, 5.0, 6.0});
-  Matrix<double> B(Shape{.rows = 2, .cols = 2}, {1.0, 0.0, 0.0, 1.0});
+  Matrix<uint8_t> B(Shape{.rows = 2, .cols = 2}, std::vector<uint8_t>{1, 0, 0, 1});
   Matrix<double> C(Shape{.rows = 2, .cols = 2}, 0.0);
 
   // 1. Out-of-range indexing (negative and upper bound)
