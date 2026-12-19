@@ -359,7 +359,7 @@ public:
     }
   }
 };
-
+//static_assert(Matrix<std::string>);
 static_assert(MatrixLike<Matrix<double>>);
 static_assert(MatrixLike<MatrixView<double, ViewLayout::Normal>>);
 static_assert(MatrixLike<MatrixView<double, ViewLayout::Transposed>>);
